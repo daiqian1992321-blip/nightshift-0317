@@ -1,0 +1,2279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>海岛别墅</title>
+<style>
+/*
+VOICE  物业办公电脑：实用、陈旧、略枯燥；恐怖只从内容和细节里渗出来
+IDEA   一台真实存在的小区值班室终端（PMS 3.2），而不是“恐怖主题网页”
+PICTURE 桌面本身；监控画面是唯一的“图像”
+COLOUR 低饱和灰青桌面、灰白窗口、深石板色标题栏；红色只留给 REC 和电梯数字
+TYPE   系统中文字体 13px，等宽字体只用于日志与时间戳
+*/
+:root {
+  --desk: #3a4649; --win: #eceeee; --panel: #f7f8f8; --line: #a7afb3; --line2: #cfd5d8;
+  --tb: #3b4b5b; --tb-off: #8b949b; --ink: #1e2326; --mute: #646d73; --sel: #c9d8e4; --sel2: #dfe8ee;
+  --acc: #36668f; --warn: #9c4a3b; --bar: #23282e;
+  --ui: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif;
+  --mono: "Consolas", "SFMono-Regular", "Menlo", "Courier New", monospace;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; background: #000; color: var(--ink); font: 13px/1.5 var(--ui); overflow: hidden; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- 滚动容器 ----------
+   flex / grid 的子项默认不会比内容更矮，导致内层区域被撑开、无法滚动。
+   这里统一给所有窗口内的布局容器设 min-height:0，并让滚动区域支持触屏惯性滚动。 */
+.wb, .wb > *, .chat, .cl, .cv, .cv-m, .cctv, .cctv-b, .cam-l, .cam-m, .cam-view, .logs, .archive, .ar-main, .ar-b, .ar-list, .ar-d,
+.mail, .mf, .ml, .mr, .mr-b, .evlog, .tasks, .np, .np-t { min-height: 0; }
+.wb > * { flex: 1 1 auto; }
+.cl, .cv-m, .cam-l, .logs, .ar-list, .ar-d, .ar-main > .scroll, .ml, .mr-b, .evlog, .tasks, .np-t, .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+.mail { grid-template-rows: minmax(0, 1fr); }
+
+/* ---------- 通用控件 ---------- */
+.btn { min-height: 28px; padding: 3px 12px; background: #f3f4f4; border: 1px solid #8e989e; border-radius: 2px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.btn:hover:not(:disabled) { background: #fff; border-color: #6a777f; }
+.btn:active:not(:disabled) { background: #dde2e5; }
+.btn:disabled { color: #8c9499; background: #e7e9ea; cursor: default; }
+.btn.primary { background: var(--acc); color: #fff; border-color: #2a5374; }
+.btn.primary:hover:not(:disabled) { background: #3f75a2; }
+.btn.on { background: #d6e1ea; border-color: #6c8aa3; }
+.btn:focus-visible, .tab:focus-visible, .qr:focus-visible, .lnk:focus-visible { outline: 2px solid #5b8bb4; outline-offset: 1px; }
+.lnk { background: none; border: 0; color: var(--acc); text-decoration: underline; padding: 2px 4px; }
+.lnk:disabled { color: var(--mute); text-decoration: none; cursor: default; }
+input, select, textarea { background: #fff; border: 1px solid #98a2a8; border-radius: 1px; padding: 3px 6px; min-height: 28px; }
+input:focus, select:focus, textarea:focus { outline: 1px solid #5b8bb4; border-color: #5b8bb4; }
+.scroll { overflow: auto; }
+.badge { position: absolute; top: -4px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #b34a3c; color: #fff; font: 600 11px/17px var(--ui); font-style: normal; text-align: center; }
+.empty, .hint { color: var(--mute); padding: 10px; margin: 0; }
+.tbl { width: 100%; border-collapse: collapse; background: #fff; font-size: 12.5px; }
+.tbl th { position: sticky; top: 0; background: #e3e7e9; text-align: left; font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tbl td { padding: 4px 8px; border-bottom: 1px solid #e6eaec; vertical-align: top; }
+.tbl.click tbody tr { cursor: pointer; }
+.tbl tbody tr:hover { background: #f2f6f8; }
+.tbl tr.sel { background: var(--sel) !important; }
+.tbl tr.hl td { background: #f6f3e6; }
+.tbl tr.fresh td { background: #fbf1ee; }
+.tbl tr.rest td { color: #5d3a33; background: #f8efec; }
+.tbl.sm { font-size: 12px; }
+.tag { font-style: normal; font-size: 11px; padding: 0 4px; border: 1px solid #b58b80; color: #8a4a3c; margin-left: 4px; }
+.tabs { display: flex; gap: 2px; padding: 6px 8px 0; background: #dfe3e5; border-bottom: 1px solid var(--line); flex: none; overflow-x: auto; }
+.tab { padding: 5px 14px; border: 1px solid transparent; border-bottom: 0; background: none; color: #3d474d; white-space: nowrap; min-height: 30px; }
+.tab.on { background: var(--win); border-color: var(--line); margin-bottom: -1px; color: var(--ink); font-weight: 600; }
+
+/* ---------- 标题 ---------- */
+#title { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; color: #c9cfca; z-index: 50;
+  background: radial-gradient(ellipse at 50% 40%, #1b2120 0%, #0a0c0c 70%); overflow-y: auto; }
+#title::after { content: ""; position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
+.t-in { max-width: 560px; position: relative; z-index: 1; }
+.t-k { margin: 0 0 18px; color: #7d8783; font-size: 13px; }
+#title h1 { margin: 0; font-size: clamp(40px, 9vw, 64px); line-height: 1.05; font-weight: 600; color: #e4e8e4; letter-spacing: .08em; }
+.t-s { margin: 10px 0 26px; font: 15px var(--mono); color: #b9564a; letter-spacing: .12em; }
+.t-d { font-size: 15px; line-height: 1.8; color: #a8b0ab; margin: 0 0 28px; }
+.t-b { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
+.tbtn-l { min-height: 44px; padding: 0 22px; background: transparent; color: #d6dcd8; border: 1px solid #56605c; border-radius: 2px; font-size: 15px; }
+.tbtn-l:hover { border-color: #9aa59f; background: rgba(255,255,255,.04); }
+.tbtn-l.primary { background: #d6dcd8; color: #111514; border-color: #d6dcd8; }
+.tbtn-l.primary:hover { background: #fff; }
+.tbtn-l:focus-visible { outline: 2px solid #b9564a; outline-offset: 2px; }
+.t-n { margin: 0; padding: 0 0 0 1.1em; color: #77807c; font-size: 13px; line-height: 1.9; }
+.t-seen { color: #9a7a6f; font-size: 13px; margin-top: 18px; }
+
+/* ---------- 开机 / 登录 ---------- */
+#boot { position: fixed; inset: 0; z-index: 40; background: #000; display: grid; place-items: center; }
+#boot-log { position: absolute; left: 24px; top: 20px; margin: 0; color: #b8c0b8; font: 14px/1.7 var(--mono); }
+#boot.boot-1 .login { display: none; }
+#boot.boot-2 { background: #2e3b45; }
+#boot.boot-2 #boot-log { display: none; }
+.login { width: min(380px, 92vw); background: var(--win); border: 1px solid #1d262d; box-shadow: 0 10px 40px rgba(0,0,0,.45); }
+.lg-h { background: var(--tb); color: #fff; padding: 12px 16px; display: flex; align-items: baseline; gap: 10px; }
+.lg-logo { font-size: 18px; font-weight: 700; letter-spacing: .1em; }
+.lg-h span:last-child { font-size: 12px; color: #c5d0d9; }
+.lg-b { padding: 16px; display: grid; gap: 9px; }
+.lg-b label { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; color: #3f494f; }
+.lg-b input { background: #f3f5f5; }
+.lg-f { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.lg-f .btn { min-width: 96px; justify-content: center; min-height: 34px; }
+#login-msg { color: var(--mute); font-size: 12px; }
+.lg-x { margin: 0; padding: 0 16px 12px; color: #7c868b; font-size: 11px; }
+
+/* ---------- 桌面 ---------- */
+#desktop { position: fixed; inset: 0; background: var(--desk); overflow: hidden; user-select: none; -webkit-user-select: none; }
+.wall { position: absolute; inset: 0 0 40px 0; background: radial-gradient(ellipse at 60% 40%, #46555a 0%, #36413f 55%, #2b3434 100%); }
+.wall span { position: absolute; right: 28px; bottom: 22px; color: rgba(255,255,255,.12); font-size: 22px; font-weight: 700; letter-spacing: .3em; }
+#icons { position: absolute; left: 8px; top: 8px; bottom: 48px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 86px); gap: 2px; z-index: 1; }
+.dicon { width: 84px; height: 84px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; background: none; border: 1px solid transparent; color: #f1f4f3; }
+.dicon:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.12); }
+.dicon.sel { background: rgba(120,160,190,.3); border-color: rgba(170,200,225,.45); }
+.dicon-img { position: relative; display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.dicon-label { font-size: 12px; line-height: 1.3; text-align: center; text-shadow: 0 1px 2px #000; word-break: break-all; }
+#windows { position: absolute; inset: 0 0 40px 0; z-index: 2; pointer-events: none; }
+#windows > * { pointer-events: auto; }
+#toasts { position: absolute; right: 10px; bottom: 50px; display: flex; flex-direction: column; gap: 8px; z-index: 9000; width: min(330px, calc(100vw - 20px)); }
+
+/* ---------- 窗口 ---------- */
+.win { position: absolute; display: flex; flex-direction: column; background: var(--win); border: 1px solid #56626b; box-shadow: 0 6px 22px rgba(0,0,0,.35); border-radius: 2px; }
+.win .tb { height: 30px; flex: none; display: flex; align-items: center; gap: 6px; padding-left: 8px; background: var(--tb-off); color: #f3f5f6; cursor: default; touch-action: none; }
+.win.active .tb { background: var(--tb); }
+.tb-ic { display: flex; }
+.tb-t { flex: 1; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-btns { display: flex; height: 100%; }
+.tb-b { width: 38px; height: 100%; background: none; border: 0; color: #fff; display: grid; place-items: center; }
+.tb-b svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 1.2; fill: none; }
+.tb-b:hover { background: rgba(255,255,255,.15); }
+.tb-x:hover { background: #b0473b; }
+.wb { flex: 1; overflow: hidden; display: flex; flex-direction: column; position: relative; user-select: text; -webkit-user-select: text; }
+.rs { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, #9aa3a8 55% 62%, transparent 62% 72%, #9aa3a8 72% 79%, transparent 79%); }
+.win.maxed { border-radius: 0; box-shadow: none; }
+.win.maxed .rs { display: none; }
+.win.shake { animation: shake .35s; }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+/* ---------- 任务栏 ---------- */
+#taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: var(--bar); border-top: 1px solid #3b434b; display: flex; align-items: stretch; z-index: 9500; }
+#start { display: flex; align-items: center; gap: 7px; padding: 0 14px; background: #2f4a5f; color: #e6edf2; border: 0; border-right: 1px solid #111; font-weight: 600; }
+#start svg { fill: currentColor; }
+#start:hover, #start.on { background: #3a5b74; }
+#tasks { flex: 1; display: flex; gap: 3px; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+.tbtn { position: relative; display: flex; align-items: center; gap: 6px; max-width: 170px; padding: 0 10px; background: #343b43; border: 1px solid #454e57; color: #d9dfe4; border-radius: 2px; flex: none; }
+.tbtn.active { background: #4b5966; border-color: #6c7b88; }
+.tbtn-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.tbtn .badge { top: 1px; right: 1px; }
+.tray { display: flex; align-items: center; gap: 4px; padding: 0 10px 0 6px; color: #c9d1d7; border-left: 1px solid #3b434b; }
+.tray svg { fill: currentColor; stroke: currentColor; }
+#snd { background: none; border: 0; color: inherit; padding: 6px; min-height: 36px; }
+#snd .w { stroke-width: 1.3; }
+#snd.off .w { display: none; }
+#snd.off::after { content: "×"; font-size: 12px; margin-left: -4px; }
+.net { padding: 6px; display: flex; }
+.clock { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; padding-left: 4px; font-variant-numeric: tabular-nums; }
+.clock b { font-weight: 600; font-size: 13px; }
+.clock small { font-size: 11px; color: #9aa5ad; }
+#startmenu { position: absolute; left: 0; bottom: 40px; width: 240px; background: #eef0f1; border: 1px solid #39444c; box-shadow: 0 -4px 20px rgba(0,0,0,.35); z-index: 9600; padding-bottom: 6px; }
+#startmenu .sm-h { display: flex; align-items: center; gap: 10px; background: var(--tb); color: #fff; padding: 12px; margin-bottom: 6px; }
+#startmenu .sm-h small { display: block; color: #c0ccd6; font-size: 11px; }
+#startmenu button { display: block; width: 100%; text-align: left; padding: 8px 16px; background: none; border: 0; min-height: 36px; }
+#startmenu button:hover { background: var(--sel); }
+#startmenu hr { border: 0; border-top: 1px solid var(--line2); margin: 4px 0; }
+.av { width: 34px; height: 34px; flex: none; display: grid; place-items: center; background: #6d8496; color: #fff; border-radius: 2px; font-size: 14px; }
+
+/* ---------- 通知 ---------- */
+.toast { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 10px 12px; background: #f6f7f7; border: 1px solid #66737c; border-left: 3px solid var(--tb); box-shadow: 0 4px 16px rgba(0,0,0,.35); animation: tin .25s ease-out; }
+.toast.out { opacity: 0; transition: opacity .4s; }
+.toast-c { display: flex; flex-direction: column; min-width: 0; }
+.toast-c b { font-size: 12px; color: var(--mute); font-weight: 600; }
+.toast-c span { font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@keyframes tin { from { transform: translateX(20px); opacity: 0; } }
+
+/* ---------- 对话框 ---------- */
+.dlg-wrap { position: absolute; inset: 0 0 40px 0; background: rgba(20,26,30,.25); display: grid; place-items: center; z-index: 9700; padding: 16px; }
+.dlg { width: min(380px, 100%); background: var(--win); border: 1px solid #3d4a53; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.dlg .tb { height: 30px; display: flex; align-items: center; padding: 0 10px; background: var(--tb); color: #fff; }
+.dlg-b { display: flex; gap: 14px; padding: 18px 16px 8px; }
+.dlg-txt { line-height: 1.7; }
+.dlg-f { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px 14px; }
+.dlg-f .btn { min-width: 84px; justify-content: center; min-height: 32px; }
+
+/* ---------- 工作通讯 ---------- */
+.chat { display: flex; height: 100%; }
+.cl { width: 220px; flex: none; overflow-y: auto; background: #e4e8ea; border-right: 1px solid var(--line); }
+.cl-g { padding: 8px 10px 4px; font-size: 11px; color: var(--mute); }
+.cl-i { position: relative; display: flex; gap: 8px; align-items: center; width: 100%; padding: 7px 10px; background: none; border: 0; text-align: left; }
+.cl-i:hover { background: #d8dfe3; }
+.cl-i.sel { background: var(--sel); }
+.cl-i .av { width: 32px; height: 32px; font-size: 13px; }
+.av-住户反馈 { background: #8c8466; }
+.av-群组 { background: #5f7b70; }
+.cl-m { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.cl-m b { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-m small { color: var(--mute); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-i .badge { position: static; flex: none; }
+.cv { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--panel); }
+.cv-h { flex: none; display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line2); background: #fff; }
+.cv-h small { color: var(--mute); }
+.typing { margin-left: auto; color: var(--mute); font-size: 12px; font-style: normal; }
+.cv-m { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+.m { max-width: 78%; display: flex; flex-direction: column; }
+.m.me { align-self: flex-end; align-items: flex-end; }
+.m-h { font-size: 11px; color: var(--mute); margin-bottom: 2px; }
+.m-b { padding: 6px 10px; background: #fff; border: 1px solid #d4dadd; border-radius: 2px; white-space: pre-wrap; word-break: break-word; line-height: 1.55; }
+.m.me .m-b { background: #dbe6ee; border-color: #b9cbd8; }
+.m-sys { align-self: center; color: var(--mute); font-size: 12px; background: #e9ecee; padding: 2px 10px; }
+.m-sep { display: flex; align-items: center; gap: 8px; color: #8a9398; font-size: 11px; }
+.m-sep::before, .m-sep::after { content: ""; flex: 1; border-top: 1px dashed #c4cbcf; }
+.cv-r { flex: none; border-top: 1px solid var(--line2); background: #eef0f1; padding: 6px 10px 8px; }
+.qr-t { font-size: 11px; color: var(--mute); margin-bottom: 4px; }
+.qr-l { display: flex; flex-wrap: wrap; gap: 6px; min-height: 32px; }
+.qr { min-height: 32px; padding: 4px 12px; background: #fff; border: 1px solid #8ea2b2; color: #24445e; border-radius: 2px; text-align: left; }
+.qr:hover { background: #eaf1f6; }
+.qr-none { color: #8a9398; font-size: 12px; align-self: center; }
+.cv-in { display: flex; gap: 6px; margin-top: 6px; }
+.cv-in input { flex: 1; background: #e9ecee; }
+
+/* ---------- 监控 ---------- */
+.cctv { display: flex; flex-direction: column; height: 100%; }
+.cctv-b { flex: 1; display: flex; min-height: 0; }
+.cam-l { width: 178px; flex: none; overflow-y: auto; background: #2a3035; border-right: 1px solid #111; padding: 4px 0; }
+.cam-i { display: flex; gap: 8px; width: 100%; align-items: flex-start; text-align: left; padding: 7px 10px; background: none; border: 0; color: #cdd5da; }
+.cam-i b { font-family: var(--mono); font-weight: 600; font-size: 12px; }
+.cam-i small { display: block; color: #7f8a91; font-size: 11px; }
+.cam-i:hover { background: #353d43; }
+.cam-i.sel { background: #44525d; color: #fff; }
+.dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex: none; background: #5c666d; }
+.dot.on { background: #6fae79; }
+.cam-m { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #16191b; }
+.cam-view { flex: 1; display: grid; place-items: center; min-height: 0; padding: 8px; }
+.cam-cv { width: 100%; max-height: 100%; aspect-ratio: 16 / 9; object-fit: contain; image-rendering: pixelated; background: #000; border: 1px solid #000; }
+.cam-bar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 10px; background: #e1e5e7; border-top: 1px solid #111; }
+.cam-bar .sp { flex: 1; }
+.sel-w { display: flex; align-items: center; gap: 6px; }
+.sel-w select { max-width: 230px; }
+.logs { flex: 1; overflow: auto; background: var(--win); padding: 8px 10px; }
+.logs h4, .evlog h4 { margin: 8px 0 6px; font-size: 13px; }
+.logs .scroll { max-height: none; border: 1px solid var(--line2); margin-bottom: 8px; }
+.logs td:nth-child(1) { font-family: var(--mono); white-space: nowrap; }
+
+/* ---------- 档案 ---------- */
+.archive { display: flex; flex-direction: column; height: 100%; }
+.ar-main { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 8px; gap: 8px; }
+.ar-main > .scroll { flex: 1; border: 1px solid var(--line2); }
+.ar-s { display: flex; gap: 6px; flex: none; }
+.ar-s input { flex: 1; }
+.ar-b { flex: 1; display: flex; gap: 8px; min-height: 0; }
+.ar-list { flex: 1.2; border: 1px solid var(--line2); background: #fff; }
+.ar-d { flex: 1; overflow: auto; background: #fff; border: 1px solid var(--line2); padding: 8px 12px; }
+.ar-d h4 { margin: 0 0 6px; }
+.ar-d dl { display: grid; grid-template-columns: 64px 1fr; gap: 3px 8px; margin: 0 0 10px; }
+.ar-d dt { color: var(--mute); }
+.ar-d dd { margin: 0; word-break: break-all; }
+
+/* ---------- 邮件 ---------- */
+.mail { display: grid; grid-template-columns: 110px 220px 1fr; height: 100%; }
+.mf { background: #e4e8ea; border-right: 1px solid var(--line); padding: 6px 0; }
+.mf-i { display: block; width: 100%; text-align: left; padding: 7px 12px; background: none; border: 0; min-height: 34px; }
+.mf-i.sel { background: var(--sel); }
+.ml { border-right: 1px solid var(--line); background: #fff; }
+.ml-i { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; width: 100%; text-align: left; padding: 7px 10px; background: none; border: 0; border-bottom: 1px solid #e8ecee; }
+.ml-i:hover { background: #f2f6f8; }
+.ml-i.sel { background: var(--sel); }
+.ml-i.unread .ml-f, .ml-i.unread .ml-s { font-weight: 700; }
+.ml-f { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ml-d { color: var(--mute); font-size: 11px; font-family: var(--mono); }
+.ml-s { grid-column: 1 / -1; font-size: 12px; color: #3d474d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+.mr-h { padding: 10px 14px; border-bottom: 1px solid var(--line2); background: #fff; }
+.mr-h h3 { margin: 0 0 6px; font-size: 15px; }
+.mr-back { display: none; padding: 0 0 6px; min-height: 30px; }
+.mr-h p { margin: 0; color: var(--mute); font-size: 12px; }
+.mr-n { margin-top: 8px; padding: 4px 8px; background: #f5eccf; border: 1px solid #d8c78c; font-size: 12px; color: #6b5a1f; }
+.mr-b { flex: 1; padding: 12px 14px; line-height: 1.8; }
+.mr-a { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--line2); background: #eef0f1; }
+.mr-a span { flex: 1; font-size: 12px; }
+
+/* ---------- 事件登记 ---------- */
+.evlog { height: 100%; padding: 10px 14px; overflow-y: auto; }
+.ef { display: grid; gap: 10px; background: #fff; border: 1px solid var(--line2); padding: 12px; }
+.ef-row { display: grid; grid-template-columns: 72px 1fr; gap: 8px; align-items: start; border: 0; margin: 0; padding: 0; }
+.ef-row > label, .ef-row legend { color: #3f494f; padding: 4px 0 0; float: left; width: 72px; }
+fieldset.ef-row { display: block; }
+fieldset.ef-row > div, fieldset.ef-row > p { margin-left: 80px; }
+.ef-m, .ef-e { display: grid; gap: 4px; }
+.rad, .chk { display: flex; gap: 6px; align-items: flex-start; min-height: 26px; }
+.rad input, .chk input { min-height: 0; margin-top: 4px; }
+.rad small, .chk small { display: block; color: var(--mute); font-size: 11px; }
+.rad.dis { color: #8c9499; }
+.ef-row legend small { color: var(--mute); font-size: 11px; }
+.ef-f { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ef-msg { color: #4a6a85; font-size: 12px; }
+.ef textarea { resize: vertical; width: 100%; }
+
+/* ---------- 值班任务 ---------- */
+.tasks { height: 100%; overflow: auto; background: #f4efcf; padding: 10px 14px; }
+.tk-h { margin: 0 0 8px; color: #75693a; font-size: 12px; }
+.tasks ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tasks li { display: flex; gap: 8px; }
+.tasks li small { display: block; color: #8d8150; font-size: 11px; }
+.tasks li.done > span:last-child { color: #8d8150; text-decoration: line-through; }
+.cb { width: 15px; height: 15px; flex: none; margin-top: 3px; border: 1px solid #8d8150; background: #fffbe6; font-size: 11px; line-height: 13px; text-align: center; color: #4d6b3d; }
+
+/* ---------- 记事本 ---------- */
+.np { display: flex; flex-direction: column; height: 100%; background: #fff; }
+.np-menu { display: flex; gap: 14px; padding: 3px 8px; background: #f0f1f1; border-bottom: 1px solid var(--line2); font-size: 12px; color: #3d474d; }
+.np-t { flex: 1; margin: 0; padding: 8px 10px; overflow: auto; font: 14px/1.75 var(--ui); white-space: pre-wrap; }
+.np-s { padding: 2px 8px; background: #f0f1f1; border-top: 1px solid var(--line2); font-size: 11px; color: var(--mute); }
+
+/* ---------- 异常效果 ---------- */
+#desktop.glitch { animation: glitch .6s steps(2) 1; }
+@keyframes glitch { 0% { filter: none; } 20% { filter: invert(1) hue-rotate(90deg); transform: translateX(4px); } 40% { filter: none; transform: translateX(-3px); } 60% { filter: contrast(2) grayscale(1); } 100% { filter: none; transform: none; } }
+#desktop.flicker { animation: flick 1.1s 1; }
+@keyframes flick { 10%, 30%, 55% { filter: brightness(.35); } 20%, 45%, 70% { filter: brightness(1); } }
+body[data-stage="4"] .clock b { color: #e8b0a6; }
+body[data-stage="4"] .wall { background: radial-gradient(ellipse at 60% 40%, #3b4447 0%, #2b3232 55%, #1c2222 100%); }
+#black { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 2.5s; z-index: 9800; }
+#black.on { opacity: 1; pointer-events: auto; }
+
+/* ---------- 下一夜 ---------- */
+#night { position: fixed; inset: 0; z-index: 9850; background: #000; display: grid; place-items: center; }
+#night > * { grid-area: 1 / 1; opacity: 0; transition: opacity 1.2s; }
+#night .ng-1 { color: #b9c0bb; font: 18px var(--mono); letter-spacing: .15em; }
+#night.n1 .ng-1 { opacity: 1; }
+#night.n2, #night.n3, #night.n4 { background: #2e3b45; }
+#night.n2 .ng-2, #night.n3 .ng-2, #night.n4 .ng-2 { opacity: 1; }
+#night .fake { position: absolute; right: 20px; width: min(330px, calc(100vw - 40px)); display: flex; flex-direction: column; animation: none; }
+#night .fake b { font-size: 12px; color: var(--mute); }
+#night .ng-3 { bottom: 104px; }
+#night .ng-4 { bottom: 30px; }
+#night.n3 .ng-3, #night.n4 .ng-3, #night.n4 .ng-4 { opacity: 1; }
+
+/* ---------- 结局卡 ---------- */
+#card { position: fixed; inset: 0; z-index: 9900; background: rgba(6,8,8,.92); display: grid; place-items: center; padding: 20px; overflow-y: auto; animation: fade 1.5s; }
+@keyframes fade { from { opacity: 0; } }
+.cd { max-width: 560px; color: #c9cfca; }
+.cd-k { margin: 0; font: 14px var(--mono); color: #b9564a; letter-spacing: .15em; }
+.cd h2 { margin: 6px 0 20px; font-size: clamp(34px, 7vw, 48px); line-height: 1.1; font-weight: 600; color: #eef1ee; letter-spacing: .1em; }
+.cd-x p { margin: 0 0 14px; font-size: 16px; line-height: 1.85; color: #b3bbb6; }
+.cd-s { color: #7f8984; font-size: 13px; margin: 20px 0; }
+.cd-b { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---------- 窄屏（手机） ---------- */
+body.compact #icons { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, 84px); grid-template-rows: none; right: 8px; bottom: auto; justify-content: center; }
+body.compact .wall span { font-size: 15px; right: 14px; bottom: 54px; }
+body.compact .tbtn { max-width: 44px; padding: 0 9px; }
+body.compact .tbtn-t { display: none; }
+body.compact .tb-b[data-w="max"] { display: none; }
+body.compact .chat { flex-direction: column; }
+body.compact .cl { width: 100%; max-height: 92px; display: flex; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--line); }
+body.compact .cl-g { display: none; }
+body.compact .cl-i { width: auto; flex: none; max-width: 150px; flex-direction: column; gap: 3px; padding: 6px 8px; }
+body.compact .cl-m small { display: none; }
+body.compact .cl-m b { font-size: 11px; font-weight: 500; max-width: 120px; }
+body.compact .cl-i .badge { position: absolute; top: 2px; right: 8px; }
+body.compact .cv-in { display: none; }
+body.compact .m { max-width: 88%; }
+body.compact .cctv-b { flex-direction: column; }
+body.compact .cam-l { width: 100%; display: flex; overflow-x: auto; padding: 0; flex: none; }
+body.compact .cam-i { width: auto; flex: none; padding: 6px 9px; }
+body.compact .cam-i span { white-space: nowrap; }
+body.compact .cam-i small { display: none; }
+body.compact .cam-view { flex: none; }
+body.compact .cam-bar .btn { min-height: 36px; }
+body.compact .sel-w select { max-width: 52vw; min-height: 36px; }
+body.compact .ar-b { flex-direction: column; }
+body.compact .ar-list { flex: none; max-height: 40%; }
+body.compact .mail { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+body.compact .mf { display: flex; padding: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+body.compact .mf-i { text-align: center; }
+body.compact .mail.reading .ml { display: none; }
+body.compact .mail:not(.reading) .mr { display: none; }
+body.compact .mr-back { display: inline-block; }
+body.compact .ef-row { grid-template-columns: 1fr; }
+body.compact .ef-row > label, body.compact .ef-row legend { float: none; width: auto; }
+body.compact fieldset.ef-row > div, body.compact fieldset.ef-row > p { margin-left: 0; }
+body.compact .tbl th, body.compact .tbl td { padding: 4px 6px; }
+body.compact input, body.compact select, body.compact textarea { font-size: 16px; }
+body.compact #toasts { bottom: 46px; }
+
+</style>
+<style>
+/* 《海岛别墅》在通用桌面样式之上的补充 */
+:root { --desk: #34433f; --tb: #2f4a52; }
+.wall { background: radial-gradient(ellipse at 60% 40%, #43534f 0%, #34403d 55%, #283130 100%); }
+.cost { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid #c9b98a; background: #f7f1dc; color: #6b5a1f; font-size: 11px; border-radius: 2px; font-style: normal; }
+.dotq { width: 7px; height: 7px; border-radius: 50%; background: #6f9fb8; flex: none; }
+#spent { font-size: 12px; color: #f0d79a; opacity: 0; margin-right: 6px; white-space: nowrap; }
+#spent.show { animation: spent 2.6s ease-out; }
+@keyframes spent { 0% { opacity: 0; transform: translateY(6px); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
+body[data-stage="4"] .clock b { color: #f0d79a; }
+
+/* 截图卡片 */
+.card { background: #fff; border: 1px solid #c9d1d6; border-radius: 4px; max-width: 340px; overflow: hidden; }
+.card-h { background: #eef2f4; padding: 5px 10px; font-size: 12px; color: #4b5960; border-bottom: 1px solid #dde3e6; }
+.ct { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ct td { padding: 4px 10px; border-bottom: 1px solid #eef1f2; vertical-align: top; }
+.ct td:first-child { color: #66737a; white-space: nowrap; }
+.ph { padding: 18px 14px; min-height: 90px; display: flex; align-items: center; font-size: 13px; line-height: 1.7; background: #e9ece9; color: #2c3436; }
+.ph.dark { background: radial-gradient(circle at 22% 55%, rgba(255,250,220,.55) 0 3px, transparent 6px), linear-gradient(160deg, #15191a, #0b0d0e); color: #c9d0cc; }
+.card-f { margin: 0; padding: 6px 10px; font-size: 11.5px; color: #66737a; border-top: 1px solid #eef1f2; }
+.card-e { display: flex; flex-direction: column; align-items: flex-start; padding: 4px 6px 6px; border-top: 1px solid #eef1f2; background: #fafbfb; }
+.card-e .lnk { text-align: left; font-size: 12px; }
+
+/* 设备后台 */
+.dev { display: flex; flex-direction: column; height: 100%; }
+.dev-b { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-height: 0; }
+.dev-b .grow { flex: 1; border: 1px solid var(--line2); background: #fff; min-height: 80px; }
+.qbar { display: flex; align-items: center; gap: 10px; justify-content: space-between; font-size: 12px; color: var(--mute); }
+.filters { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; }
+.filters select { min-height: 28px; }
+.tbl tr.buf td { color: #5f6d74; background: #f6f8f9; }
+.tbl td:first-child, .tbl td:nth-child(2) { font-family: var(--mono); white-space: nowrap; }
+.gen { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #fbf6e6; border: 1px solid #e2d6a9; }
+.gen h4 { margin: 0 0 2px; font-size: 13px; }
+.gen .btn { justify-content: flex-start; min-height: 32px; }
+.lights { display: grid; gap: 8px; }
+.lt { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid var(--line2); }
+.lt b { width: 90px; }
+.lt .on { color: #3f7a4c; } .lt .off { color: #8a5a4c; }
+.lt .btn { margin-left: auto; }
+
+/* 监控 */
+.cctv { height: 100%; }
+.cctv-b { display: flex; height: 100%; }
+.cam-m { overflow-y: auto; }
+.cam-view { flex: none; }
+.cam-bar { align-items: flex-start; }
+.pbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+.pb-i { min-height: 28px; padding: 2px 10px; background: #fff; border: 1px solid #98a2a8; border-radius: 2px; }
+.pb-i.sel { background: #d6e1ea; border-color: #6c8aa3; }
+.pb-d { background: var(--win); padding: 8px 12px 12px; border-top: 1px solid #111; }
+.pb-d h4 { margin: 2px 0 6px; font-size: 13px; }
+.pb-d p { margin: 0 0 4px; font-size: 13px; line-height: 1.6; }
+.pb-d .lnk { display: block; text-align: left; margin-top: 4px; }
+
+/* 应急 */
+.sopw { padding: 10px 14px; height: 100%; overflow-y: auto; }
+.sopw h4 { margin: 12px 0 8px; }
+.sop { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.sop .btn, .ctl .btn { min-height: 34px; text-align: left; justify-content: flex-start; white-space: normal; }
+.ctl { display: grid; gap: 6px; }
+.btn.danger { background: #8c3a30; color: #fff; border-color: #6b2a22; }
+
+/* 证据夹 */
+.evw { padding: 8px 12px; height: 100%; overflow-y: auto; }
+.evw ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.evw li { display: flex; gap: 10px; background: #fff; border: 1px solid var(--line2); padding: 6px 8px; }
+.evw .et { font-family: var(--mono); color: #6b5a1f; width: 44px; flex: none; }
+.evw small { display: block; color: var(--mute); font-size: 11px; }
+
+/* 报告 */
+.rep { height: 100%; padding: 10px 12px; overflow-y: auto; }
+.rep fieldset { border: 1px solid var(--line2); background: #fff; margin: 0 0 8px; padding: 6px 10px 8px; display: grid; gap: 2px; }
+.rep legend { font-weight: 600; padding: 0 4px; }
+
+/* 手册 */
+.man { padding: 10px 16px; height: 100%; overflow-y: auto; line-height: 1.7; }
+.man h3 { margin: 4px 0 8px; } .man h4 { margin: 14px 0 4px; }
+.man ul { padding-left: 18px; margin: 0; }
+.plan { font: 12px/1.5 var(--mono); background: #f4f6f6; border: 1px solid var(--line2); padding: 8px; overflow-x: auto; }
+
+/* 结局 */
+.cd-r h4 { margin: 16px 0 6px; color: #dfe5e1; font-size: 14px; }
+.cd-r ul, .cd-r ol { margin: 0; padding-left: 20px; color: #b3bbb6; line-height: 1.8; font-size: 14px; }
+.cd-r li.ok { color: #9cc7a4; } .cd-r li.no { color: #d79a8f; }
+#card .cd { max-width: 640px; }
+
+body.compact .cam-l { width: 100%; }
+body.compact .cctv-b { flex-direction: column; }
+body.compact .card { max-width: 100%; }
+#card { background: rgba(8,10,10,0.985); }
+#start { white-space: nowrap; }
+body.compact #spent { max-width: 74px; overflow: hidden; text-overflow: ellipsis; }
+
+</style>
+</head>
+<body data-stage="0">
+
+<section id="title">
+  <div class="t-in">
+    <p class="t-k">桌面模拟 · 悬疑 · 玩法验证版</p>
+    <h1>海岛别墅</h1>
+    <p class="t-s">NARA VILLA / KOH SAMUI</p>
+    <p class="t-d">台风夜，你在曼谷总部值夜班，远程照看苏梅岛山上的一栋私人别墅。<br>六位老同学在那里聚会。天亮前，其中一个人会死在泳池里。</p>
+    <div class="t-b">
+      <button id="t-continue" class="tbtn-l" hidden>继续</button>
+      <button id="t-new" class="tbtn-l primary">开始值班</button>
+      <button id="t-full" class="tbtn-l">全屏开始</button>
+    </div>
+    <ul class="t-n">
+      <li>约 45–60 分钟 · 电脑体验最佳，手机也能玩 · 建议戴耳机</li>
+      <li>这是验证玩法的低保真版本：监控画面为代码绘制的占位素材</li>
+      <li>人物、地点、事件均为虚构。游戏不读取你设备上的任何信息</li>
+    </ul>
+    <p id="t-seen" class="t-seen"></p>
+  </div>
+</section>
+
+<main id="desktop" hidden>
+  <div class="wall"><span>海风私宅管理 · 夜间值班</span></div>
+  <div id="icons"></div>
+  <div id="windows"></div>
+  <div id="toasts"></div>
+  <nav id="startmenu" hidden>
+    <div class="sm-h"><span class="av">何</span><span><b>何予</b><small>夜间安全与应急值班 · 曼谷</small></span></div>
+    <button data-act="app:chat">客人服务号</button>
+    <button data-act="app:device">设备后台</button>
+    <button data-act="app:cctv">监控录像</button>
+    <button data-act="app:sop">应急流程</button>
+    <button data-act="app:evidence">证据夹</button>
+    <button data-act="app:report">事件报告</button>
+    <button data-act="app:manual">值班手册</button>
+    <hr>
+    <button data-act="sound">声音 开 / 关</button>
+    <button data-act="full">全屏 / 退出全屏</button>
+    <button data-act="restart">重新开始</button>
+    <button data-act="title">保存并退出到标题</button>
+  </nav>
+  <footer id="taskbar">
+    <button id="start" aria-label="开始菜单"><svg viewBox="0 0 16 16" width="14" height="14"><rect x="1" y="1" width="6" height="6"/><rect x="9" y="1" width="6" height="6"/><rect x="1" y="9" width="6" height="6"/><rect x="9" y="9" width="6" height="6"/></svg>开始</button>
+    <div id="tasks"></div>
+    <div class="tray">
+      <span id="spent"></span>
+      <button id="snd" aria-label="声音"><svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 6h3l4-3v10l-4-3H2z"/><path class="w" d="M11 5c1.2 1.6 1.2 4.4 0 6M13 3.5c2 2.5 2 6.5 0 9" fill="none"/></svg></button>
+      <span class="clock"><b id="clock-t">00:40</b><small id="clock-d">2026/12/06</small></span>
+    </div>
+  </footer>
+</main>
+
+<section id="card" hidden>
+  <div class="cd">
+    <p id="card-k" class="cd-k"></p>
+    <h2 id="card-t"></h2>
+    <div id="card-x" class="cd-x"></div>
+    <div id="card-r" class="cd-r"></div>
+    <div id="card-t2" class="cd-r"></div>
+    <div class="cd-b"><button id="card-restart" class="tbtn-l primary">重新开始</button><button id="card-desk" class="tbtn-l">回到桌面看看</button><button id="card-title" class="tbtn-l">回到标题</button></div>
+  </div>
+</section>
+
+<script>
+/* =========================================================
+   《海岛别墅》玩法验证版 —— 案件数据（依据 v0.2 设定）
+   只放数据：人物、对话、日志、回放、截图、证据、事件、报告判定
+   ========================================================= */
+window.VILLA = {
+  meta: {
+    title: "海岛别墅",
+    start: "00:40",
+    date: "2026-12-06",
+    counters: { trust: 60, exp: 10 }
+  },
+
+  queryNames: { lock: "门锁记录", sec: "安防日志", net: "网络设备", power: "电力记录" },
+
+  /* ---------------- 人物与会话 ---------------- */
+  contacts: [
+    { id: "grp", name: "毕业十周年🏝", sub: "住客群 · 7 人（含服务号）", group: "群组", avatar: "群" },
+    { id: "fang", name: "方以宁", sub: "住客 · 2F 西", group: "住客", avatar: "方" },
+    { id: "xu", name: "许蔓", sub: "住客 · 主卧", group: "住客", avatar: "许" },
+    { id: "cheng", name: "程野", sub: "住客 · 2F 东", group: "住客", avatar: "程" },
+    { id: "su", name: "苏棠", sub: "住客 · 2F 西", group: "住客", avatar: "苏" },
+    { id: "lu", name: "陆阳", sub: "住客 · 2F 东", group: "住客", avatar: "陆" },
+    { id: "zhou", name: "周屹", sub: "住客 · 主卧（预订人）", group: "住客", avatar: "周" },
+    { id: "ops", name: "值班主管 Nattapong", sub: "海风私宅管理 · 曼谷", group: "公司", avatar: "N" }
+  ],
+
+  history: {
+    grp: [
+      { from: "周屹", t: "21:52", text: "兄弟们 十年了 今晚不醉不归" },
+      { from: "陆阳", t: "21:53", text: "屹哥大气！！🍻🍻" },
+      { from: "许蔓", t: "21:55", text: "大家少喝点，明天还要坐船回去。" },
+      { from: "方以宁", t: "22:03", text: "我带了解酒药和创可贴，需要的找我……" },
+      { from: "程野", t: "22:10", text: "WiFi 密码？" },
+      { from: "周屹", t: "22:11", text: "问管家 群里有" },
+      { from: "苏棠", t: "22:40", text: "今天的海好漂亮（照片已撤回）" },
+      { from: "周屹", t: "00:35", text: "泳池那边视野绝了 有人下来喝一杯吗" }
+    ],
+    ops: [
+      { from: "them", t: "23:30", text: "Hi 何予，今晚苏梅岛台风橙色预警，那拉别墅那条山路 00:20 塌方了，客人今晚下不了山。有事按应急流程走，随时找我。" },
+      { from: "me", t: "23:32", text: "收到。" }
+    ]
+  },
+
+  /* ---------------- 快捷提问 / 回复 ----------------
+     cost：调查期消耗的游戏分钟；when：何时出现 */
+  options: {
+    /* ===== 阶段0 值班 ===== */
+    zh1: { c: "zhou", label: "泳池灯保持开着，冰块在厨房", text: "好的，泳池灯会一直开着。冰块在厨房冰箱下层，今晚没有驻场人员，麻烦您自取。", when: { flag: "req_zhou" }, do: [
+      { typing: ["zhou", 2] }, { say: ["zhou", "them", "行 兄弟们自己拿"] }, { clock: "00:55" }, { wait: 3 }, { set: "req_xu" },
+      { say: ["xu", "them", "您好，麻烦问一下，别墅里或者附近有猫吗？我对猫毛过敏。"] } ] },
+    xu1: { c: "xu", label: "别墅内没有动物", text: "您好，根据入住手册，别墅内没有饲养任何动物，也不允许携带宠物入住。", when: { flag: "req_xu" }, do: [
+      { typing: ["xu", 3] }, { say: ["xu", "them", "好的，麻烦你了。"] },
+      { wait: 2 }, { say: ["xu", "them", "还有一件事……他今晚喝多了，如果他找你要烟，请别给他。他戒了两年了。"] },
+      { clock: "01:05" }, { wait: 3 }, { set: "req_cheng" },
+      { say: ["cheng", "them", "2F WiFi 很卡。latency 三百多。"] } ] },
+    ch1: { c: "cheng", label: "我重启一下二楼接入点", text: "我远程重启一下二楼的接入点，大约一分钟。", when: { flag: "req_cheng" }, do: [
+      { wait: 3 }, { typing: ["cheng", 2] }, { say: ["cheng", "them", "OK。好了。"] },
+      { clock: "01:12" }, { wait: 3 }, { set: "req_fang" },
+      { say: ["fang", "them", "您好，打扰了。泳池边冲淋的那个阀门，我左手拧不开……是往哪边转？"] } ] },
+    fa1: { c: "fang", label: "逆时针，往上提再转", text: "您好，先往上提一下再逆时针转就可以。", when: { flag: "req_fang" }, do: [
+      { typing: ["fang", 3] }, { say: ["fang", "them", "好了，谢谢。"] },
+      { wait: 2 }, { say: ["fang", "them", "顺便问一下……晚上房门关上会自动锁吗？我怕出去透气把自己锁在外面。"] }, { set: "req_fang2" } ] },
+    fa2: { c: "fang", label: "会自动锁，室内随时能开", text: "房门关上会自动上锁，室内随时可以直接打开。出门时请带上房卡或记住密码。", when: { flag: "req_fang2" }, do: [
+      { typing: ["fang", 2] }, { say: ["fang", "them", "明白了，谢谢您……这么晚还在值班。"] },
+      { clock: "01:20" }, { wait: 3 }, { set: "req_lu" },
+      { say: ["lu", "them", "管家🍺还有吗哈哈哈 冰箱空了"] } ] },
+    lu1: { c: "lu", label: "酒水已经全部送完", text: "抱歉，酒水已经全部送完了，今晚山路塌方也没法补货。", when: { flag: "req_lu" }, do: [
+      { typing: ["lu", 2] }, { say: ["lu", "them", "好吧😭 那我睡沙发了 晚安管家"] },
+      { wait: 4 }, { clock: "01:28" }, { note: ["系统", "气象预警：台风外围强降雨，注意电力中断", "power"] },
+      { wait: 4 }, { run: "outage" } ] },
+
+    /* ===== 阶段1 停电 ===== */
+    xu_out: { c: "xu", label: "正在恢复，请别外出", text: "主电网停电了，我正在远程启动发电机，大约半小时恢复。网络不受影响，请大家先别外出。", when: { stage: 1 }, do: [
+      { typing: ["xu", 2] }, { say: ["xu", "them", "好的，谢谢。我在房间和我妈视频，没事。"] } ] },
+
+    /* ===== 阶段2 恢复 ===== */
+    g_restore: { c: "grp", label: "（群）供电和监控已恢复", text: "各位好，别墅供电和监控都已经恢复。外面风雨很大，请大家尽量不要去室外。", when: { flag: "power_back" }, do: [
+      { run: "after_restore" } ] },
+
+    /* ===== 阶段4 调查：方以宁 ===== */
+    f_time: { c: "fang", label: "你觉得他大概什么时候出事的？", text: "以你的经验，你觉得他大概是什么时候出事的？", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["fang", 4] }, { say: ["fang", "them", "我只能大概判断……身体还没完全凉，应该是两点半前后。"] },
+      { wait: 2 }, { say: ["fang", "them", "02:20 他不是还在群里发了消息吗。那之后没多久吧。"] } ] },
+    f_night: { c: "fang", label: "你昨晚一直在房间吗？", text: "冒昧问一下，你昨晚停电那段时间一直在房间吗？", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["fang", 4] }, { say: ["fang", "them", "嗯，00:30 就睡了。02:10 左右打雷把我吵醒，我就下楼了。"] } ] },
+    f_where: { c: "fang", label: "你知道他手机放在哪吗？", text: "大家都在找周屹的手机。你知道他手机一般放在哪吗？", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["fang", 3] }, { say: ["fang", "them", "不是一直放在泳池边那张小桌上吗？"] },
+      { wait: 3 }, { say: ["fang", "them", "……我是说，他喝酒的时候一般放手边。我也不确定。"] }, { ev: "F2" }, { inc: ["exp", 5] } ] },
+    f_search: { c: "fang", label: "能帮我在一楼找找他的手机吗？", text: "能麻烦你在一楼帮忙找找周屹的手机吗？", cost: 15, when: { all: [{ stage: 4 }, { not: { flag: "phone_found" } }] }, do: [
+      { inc: ["exp", 10] }, { inc: ["trust", 5] }, { typing: ["fang", 6] }, { say: ["fang", "them", "找过了。客厅、厨房、洗手间都看了，没有。"] },
+      { wait: 2 }, { say: ["fang", "them", "可能掉进泳池了，或者在他自己房间。"] }, { set: "fang_searched" } ] },
+    f_share: { c: "fang", label: "能开现场协作让我看看吗？", text: "能开一下现场协作吗？我想看看现场和你手机上群聊的情况。", cost: 10, when: { all: [{ stage: 4 }, { lt: ["trust", 40] }, { not: { flag: "never" } }] }, drop: ["f_share2"], do: [
+      { typing: ["fang", 5] }, { say: ["fang", "them", "……现在不太方便。"] } ] },
+    f_share2: { c: "fang", label: "能开现场协作让我看看吗？", text: "能开一下现场协作吗？我想看看现场和你手机上群聊的情况。", cost: 10, when: { all: [{ stage: 4 }, { gte: ["trust", 40] }] }, drop: ["f_share"], do: [
+      { inc: ["trust", 5] }, { typing: ["fang", 3] }, { say: ["fang", "them", "好，我开了。你看。"] },
+      { card: ["fang", "them", "c_scene"] }, { wait: 3 }, { card: ["fang", "them", "c_fangscreen"] },
+      { wait: 2 }, { say: ["fang", "them", "群里就这些。需要我再拍哪里告诉我。"] } ] },
+    f_lock: { c: "fang", label: "门锁显示你 01:44 出过房间", text: "门锁记录显示，你的房门 01:44 从室内打开过，02:03 才重新关上。", cost: 5, when: { all: [{ stage: 4 }, { hasEv: "C1" }] }, do: [
+      { inc: ["exp", 25] }, { inc: ["trust", -10] }, { typing: ["fang", 8] },
+      { say: ["fang", "them", "……我睡不着，去露台透了会儿气。"] }, { wait: 3 },
+      { say: ["fang", "them", "门可能没关严，风一吹就开了。我刚才没想起来，抱歉。"] } ] },
+    f_scratch: { c: "fang", label: "你手臂上的伤怎么来的？", text: "许蔓说你做心肺复苏的时候，手臂上有新的抓痕。是怎么弄的？", cost: 5, when: { all: [{ stage: 4 }, { hasEv: "A3" }] }, do: [
+      { inc: ["exp", 25] }, { typing: ["fang", 7] }, { say: ["fang", "them", "被猫抓的。傍晚在院子里，一只野猫。"] } ] },
+    f_clothes: { c: "fang", label: "你下楼时为什么换了衣服？", text: "监控里你 02:12 下楼时换了长袖衬衫，大家都还穿着浴袍。为什么换了？", cost: 5, when: { all: [{ stage: 4 }, { hasEv: "C6" }] }, do: [
+      { inc: ["exp", 15] }, { typing: ["fang", 5] }, { say: ["fang", "them", "浴袍在露台上淋湿了。"] } ] },
+    f_su: { c: "fang", label: "苏棠好像看到了什么", text: "苏棠的房间对着泳池，她好像看到了什么。", cost: 5, when: { stage: 4 }, do: [
+      { inc: ["exp", 30] }, { set: "fang_knows_su" }, { typing: ["fang", 6] }, { say: ["fang", "them", "……是吗。她看到什么了？"] },
+      { wait: 3 }, { say: ["fang", "them", "她今晚情绪不太稳定，我等下去陪陪她吧。"] } ] },
+    f_checksu: { c: "fang", label: "能去看看苏棠吗？", text: "苏棠一直在房间里没出来，你方便去看看她吗？", cost: 5, when: { all: [{ stage: 4 }, { not: { flag: "fang_knows_su" } }] }, do: [
+      { inc: ["exp", 5] }, { set: "fang_sent_su" }, { typing: ["fang", 3] }, { say: ["fang", "them", "好，我去看看。"] } ] },
+    f_an: { c: "fang", label: "方以安是你什么人？", text: "方以安是你什么人？", cost: 5, when: { all: [{ stage: 4 }, { any: [{ flag: "card_c_lumsg" }, { flag: "card_c_oldgroup" }, { flag: "card_c_fangscreen" }] }] }, do: [
+      { inc: ["exp", 20] }, { typing: ["fang", 10] }, { say: ["fang", "them", "我弟弟。"] }, { wait: 6 },
+      { say: ["fang", "them", "他十年前死了。这跟今晚有什么关系？"] }, { ev: "E3" } ] },
+    f_thanks: { c: "fang", label: "谢谢你，先陪着许蔓吧", text: "辛苦了，谢谢你。你先陪着许蔓吧，她需要人。", cost: 5, when: { stage: 4 }, do: [
+      { inc: ["trust", 10] }, { typing: ["fang", 2] }, { say: ["fang", "them", "嗯。有事叫我。"] } ] },
+    f_permY: { c: "fang", label: "可以，给你临时权限", text: "可以。我给你开通各房门的临时权限，请只在紧急情况下使用。", when: { flag: "perm_asked" }, drop: ["f_permN"], do: [
+      { set: "perm" }, { inc: ["trust", 10] }, { typing: ["fang", 2] }, { say: ["fang", "them", "谢谢你。我会小心用的。"] } ] },
+    f_permN: { c: "fang", label: "抱歉，规定不能授权", text: "抱歉，公司规定不能把其他房间的权限开给住客。有紧急情况请直接联系我，我远程开门。", when: { flag: "perm_asked" }, drop: ["f_permY"], do: [
+      { inc: ["trust", -15] }, { typing: ["fang", 4] }, { say: ["fang", "them", "……好吧，理解。"] } ] },
+
+    /* ===== 许蔓 ===== */
+    x_hr: { c: "xu", label: "能看看他手表的健康记录吗？", text: "能麻烦您看一下他手表同步到手机上的健康记录吗？截个图给我。", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["xu", 6] }, { say: ["xu", "them", "他的手表和我手机是同一个家庭账号……你看。"] }, { card: ["xu", "them", "c_hr"] } ] },
+    x_cpr: { c: "xu", label: "做心肺复苏时有没有注意到什么？", text: "刚才做心肺复苏的时候，您有没有注意到什么异常？", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["xu", 7] }, { say: ["xu", "them", "我脑子很乱……"] }, { wait: 3 },
+      { say: ["xu", "them", "以宁卷起袖子的时候，我看到她左手臂上有几道新的抓痕，还在渗血。她说是被猫抓的。"] },
+      { wait: 2 }, { say: ["xu", "them", "可你之前不是说别墅里没有猫吗？"] }, { ev: "A3" } ] },
+    x_call: { c: "xu", label: "01:40 以后您在做什么？", text: "例行确认一下：01:40 以后您在做什么？", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["xu", 4] }, { say: ["xu", "them", "在房间和我妈视频，一直到两点多。我截图给你。"] }, { card: ["xu", "them", "c_call"] } ] },
+    x_s1: { c: "xu", label: "请您去一楼找找他的手机", text: "能麻烦您在一楼找找周屹的手机吗？洗手间、柜子里也看看。", cost: 15, when: { all: [{ stage: 4 }, { not: { flag: "phone_found" } }] }, do: [ { run: "search_phone_xu" } ] },
+    x_s2: { c: "xu", label: "请您看看二楼洗衣篮", text: "能麻烦您去二楼走廊的洗衣篮看一下吗？最底下也翻翻。", cost: 15, when: { all: [{ stage: 4 }, { not: { flag: "robe_found" } }] }, do: [ { run: "search_robe" } ] },
+    x_old: { c: "xu", label: "2016 年毕业旅行发生过什么？", text: "我需要问一件旧事：2016 年你们毕业旅行时发生过什么？", cost: 5, when: { all: [{ stage: 4 }, { any: [{ flag: "card_c_fangscreen" }, { flag: "card_c_lumsg" }, { chosen: "l_fang" }] }] }, do: [
+      { typing: ["xu", 12] }, { say: ["xu", "them", "……你为什么问这个。"] }, { wait: 5 },
+      { say: ["xu", "them", "有个学弟在千岛湖淹死了。是以宁的弟弟。新闻上说他半夜自己去游泳。"] }, { wait: 3 },
+      { card: ["xu", "them", "c_oldgroup"] }, { wait: 4 }, { say: ["xu", "them", "别的我不想说了。"] } ] },
+
+    /* ===== 程野 ===== */
+    c_ask: { c: "cheng", label: "01:20 你和周屹在泳池边做什么？", text: "监控显示 01:20 你和周屹在泳池边争吵，还推了他一下。能说说吗？", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["cheng", 4] }, { say: ["cheng", "them", "谈公司的事。他要把我踢出去。吵了，我推了他一下。"] },
+      { wait: 2 }, { say: ["cheng", "them", "01:41 我回房，之后没出过门。你们系统有记录，自己查。"] } ] },
+    c_clear: { c: "cheng", label: "记录证明你 01:41 后没出门", text: "我查过门锁记录，你 01:41 回房后整夜没有开过门。我相信你不是。", cost: 5, when: { all: [{ stage: 4 }, { hasEv: "C7a" }] }, do: [
+      { set: "cheng_ally" }, { typing: ["cheng", 3] }, { say: ["cheng", "them", "……谢谢。需要我做什么，直接说。"] } ] },
+    c_s1: { c: "cheng", label: "请你去一楼找他的手机", text: "能麻烦你在一楼找找周屹的手机吗？洗手间柜子也看看。", cost: 15, when: { all: [{ stage: 4 }, { flag: "cheng_ally" }, { not: { flag: "phone_found" } }] }, do: [ { run: "search_phone_cheng" } ] },
+    c_s2: { c: "cheng", label: "请你看看二楼洗衣篮", text: "能去二楼走廊的洗衣篮看一下吗？最底下也翻翻。", cost: 15, when: { all: [{ stage: 4 }, { flag: "cheng_ally" }, { not: { flag: "robe_found" } }] }, do: [ { run: "search_robe" } ] },
+    c_guard: { c: "cheng", label: "请你去陪着苏棠", text: "能去苏棠房间陪着她吗？在警察来之前别让她一个人待着。", cost: 5, when: { all: [{ stage: 4 }, { flag: "cheng_ally" }, { not: { flag: "su_safe" } }] }, do: [
+      { set: "su_safe" }, { set: "cheng_with_su" }, { typing: ["cheng", 2] }, { say: ["cheng", "them", "好。我过去。"] } ] },
+    c_rescue: { c: "cheng", label: "快去苏棠房间！", text: "快去苏棠房间！现在！", cost: 1, when: { all: [{ flag: "attack_on" }, { flag: "cheng_ally" }] }, do: [ { run: "rescue_ok" } ] },
+
+    /* ===== 苏棠 ===== */
+    s_ask: { c: "su", label: "你昨晚有没有听到什么？", text: "你的房间对着泳池。昨晚有没有听到或看到什么？", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["su", 6] }, { say: ["su", "them", "没有……我一直在睡。"] }, { wait: 2 }, { say: ["su", "them", "（消息已撤回）"] } ] },
+    s_press: { c: "su", label: "周屹 01:48 约过你下楼", text: "周屹的手机显示，01:48 他给你发过“下来一下”。你那时候醒着，对吗？", cost: 5, when: { all: [{ stage: 4 }, { any: [{ flag: "phone_found" }, { flag: "su_net" }] }] }, do: [ { run: "su_confess" } ] },
+    s_hall: { c: "su", label: "先到大厅和大家待在一起", text: "警察来之前，你能先到大厅和大家待在一起吗？那里有监控。", cost: 5, when: { all: [{ stage: 4 }, { not: { flag: "su_safe" } }] }, do: [
+      { set: "su_safe" }, { set: "su_hall" }, { typing: ["su", 3] }, { say: ["su", "them", "好……我下去。"] } ] },
+    s_warn: { c: "su", label: "谁敲门都别开", text: "接下来无论谁敲门，包括你认识的人，都不要开门。有事先联系我。", cost: 5, when: { all: [{ stage: 4 }, { not: { flag: "su_safe" } }] }, do: [
+      { set: "su_warned" }, { typing: ["su", 4] }, { say: ["su", "them", "……为什么？你知道是谁了吗？"] }, { wait: 2 }, { say: ["su", "them", "好，我不开。"] } ] },
+    s_call: { c: "su", label: "打电话给苏棠", text: "【语音通话】", cost: 2, when: { flag: "attack_on" }, do: [
+      { sys: ["su", "语音通话 · 无人接听"] } ] },
+
+    /* ===== 陆阳 ===== */
+    l_ask: { c: "lu", label: "你昨晚记得什么？", text: "你昨晚在大厅，记得发生过什么吗？", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["lu", 5] }, { say: ["lu", "them", "出去吐了一次……好像听到泳池那边有人在吵"] }, { wait: 2 },
+      { say: ["lu", "them", "然后就断片了 醒来就听到许蔓在叫"] } ] },
+    l_debt: { c: "lu", label: "你和周屹有经济往来吗？", text: "你和周屹之间有没有经济往来？", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["lu", 6] }, { say: ["lu", "them", "……欠他钱 行了吧 80万 下个月到期"] }, { card: ["lu", "them", "c_debt"] },
+      { wait: 2 }, { say: ["lu", "them", "但我真没碰他 我连沙发都没下"] } ] },
+    l_fang: { c: "lu", label: "你最近和方以宁聊过什么吗？", text: "你最近和方以宁私下聊过什么吗？", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["lu", 8] }, { say: ["lu", "them", "没 没什么"] }, { wait: 3 }, { say: ["lu", "them", "你问这个干嘛"] } ] },
+    l_fang2: { c: "lu", label: "是关于 2016 年的事吗？", text: "是关于 2016 年千岛湖的事吗？我已经知道一部分了。", cost: 5, when: { all: [{ chosen: "l_fang" }, { any: [{ flag: "card_c_oldgroup" }, { chosen: "f_an" }, { flag: "card_c_fangscreen" }] }] }, do: [
+      { typing: ["lu", 14] }, { say: ["lu", "them", "……"] }, { wait: 4 },
+      { say: ["lu", "them", "我喝多了跟她说的 一个月前 我后悔了"] }, { card: ["lu", "them", "c_lumsg"] },
+      { wait: 4 }, { say: ["lu", "them", "船是屹哥开的 他喝了酒 我们都说是安安自己下水的"] } ] },
+
+    /* ===== 群 ===== */
+    g_gather: { c: "grp", label: "（群）请大家到大厅集合", text: "各位，警察到之前，请大家都到一楼大厅，待在监控能看到的地方，不要单独行动。", cost: 5, when: { stage: 4 }, do: [
+      { set: "su_safe" }, { set: "su_hall" }, { set: "all_hall" },
+      { typing: ["grp", 3] }, { say: ["grp", "许蔓", "好。"] }, { wait: 2 }, { say: ["grp", "苏棠", "我下来了"] }, { wait: 2 },
+      { if: [{ flag: "cheng_ally" }, [{ say: ["grp", "程野", "OK。"] }], [{ say: ["grp", "程野", "我在房间。不需要。"] }]] },
+      { wait: 2 }, { say: ["grp", "方以宁", "好的，我已经在大厅了。"] } ] },
+    g_fake: { c: "grp", label: "（群）02:20 那条不是周屹发的", text: "各位，02:20 群里那条“出去抽烟”的消息，不是周屹本人发的。", cost: 5, when: { all: [{ stage: 4 }, { any: [{ hasEv: "B3" }, { hasEv: "B1" }, { hasEv: "A1" }] }] }, do: [
+      { inc: ["exp", 25] }, { inc: ["trust", -5] }, { typing: ["grp", 4] }, { say: ["grp", "许蔓", "什么意思？？"] },
+      { wait: 2 }, { say: ["grp", "陆阳", "卧槽"] }, { wait: 3 }, { say: ["grp", "方以宁", "会不会是手机自动发送的……台风天信号不好，有延迟吧。"] } ] },
+    g_su: { c: "grp", label: "（群）苏棠可能看到了凶手", text: "各位，苏棠昨晚可能看到了一些情况，警察来了会问她。", cost: 5, when: { stage: 4 }, do: [
+      { inc: ["exp", 30] }, { set: "fang_knows_su" }, { typing: ["grp", 4] }, { say: ["grp", "苏棠", "？？我没有"] }, { wait: 2 }, { say: ["grp", "方以宁", "大家别紧张……"] } ] },
+
+    /* ===== 公司 ===== */
+    o_ask: { c: "ops", label: "警方大概什么时候到？", text: "警方现在预计什么时候能到？", cost: 5, when: { stage: 4 }, do: [
+      { typing: ["ops", 4] }, { say: ["ops", "them", "Police said road clearing ETA around 06:00. 他们说清障还要几个小时，大概六点前后。保护好现场和记录，报告写清楚。"] } ] }
+  },
+
+  /* ---------------- 可复用脚本 ---------------- */
+  scripts: {
+    outage: [
+      { stage: 1 }, { clock: "01:30" }, { light: ["pool", false] }, { amb: "outage" }, { fx: "flicker" },
+      { note: ["电力", "主电网断电 · 摄像头离线 · 智能家居中枢离线 · 网络由 UPS 供电", "power"] },
+      { wait: 2 }, { say: ["ops", "them", "那拉别墅停电了，看到了吗？按流程远程启动发电机，在“设备后台 › 电力”里操作。"] } ],
+    after_restore: [
+      { clock: "02:12" }, { wait: 4 }, { say: ["grp", "许蔓", "周屹你在哪？还在泳池那边吗？"] },
+      { wait: 4 }, { clock: "02:20" }, { say: ["grp", "周屹", "我在外面抽根烟看台风，你们先睡。"] },
+      { wait: 3 }, { say: ["grp", "许蔓", "……好吧。少抽点。"] },
+      { wait: 6 }, { clock: "02:40" }, { say: ["xu", "them", "他还没回来……外面风这么大。能帮我把泳池灯打开吗？我想从大厅看看他是不是在外面。"] },
+      { set: "ask_light" } ],
+    discovery: [
+      { clock: "02:47" }, { stage: 3 }, { sfx: "sting" },
+      { note: ["监控", "CAM3 泳池平台：池中有人", "cctv", "CAM3"] },
+      { wait: 3 }, { say: ["grp", "许蔓", "周屹！！！！"] }, { wait: 2 }, { say: ["grp", "许蔓", "快来人 他在水里"] },
+      { wait: 3 }, { say: ["grp", "陆阳", "我操"] }, { wait: 2 }, { say: ["grp", "方以宁", "把他拉上来！我马上下来，我是护士。"] },
+      { wait: 3 }, { say: ["ops", "them", "看到告警了。立刻按“应急流程”逐项处理，先报警和叫急救。"] } ],
+    search_phone_xu: [
+      { if: [{ flag: "phone_gone" },
+        [{ typing: ["xu", 6] }, { say: ["xu", "them", "一楼都找过了，没有。"] }],
+        [{ typing: ["xu", 8] }, { say: ["xu", "them", "找到了……在一楼洗手间的毛巾柜里，塞在毛巾下面。"] }, { wait: 2 },
+          { say: ["xu", "them", "他的手机怎么会在这里？"] }, { card: ["xu", "them", "c_phone"] }, { set: "phone_found" },
+          { if: [{ flag: "fang_searched" }, [{ ev: "D4" }], []] }, { inc: ["exp", 20] }]] } ],
+    search_phone_cheng: [
+      { if: [{ flag: "phone_gone" },
+        [{ typing: ["cheng", 6] }, { say: ["cheng", "them", "一楼没有。"] }],
+        [{ typing: ["cheng", 8] }, { say: ["cheng", "them", "在一楼洗手间毛巾柜里。有人藏的。"] }, { card: ["cheng", "them", "c_phone"] }, { set: "phone_found" },
+          { if: [{ flag: "fang_searched" }, [{ ev: "D4" }], []] }, { inc: ["exp", 20] }]] } ],
+    search_robe: [
+      { if: [{ flag: "robe_washed" },
+        [{ wait: 6 }, { say: ["xu", "them", "洗衣篮是空的……走廊尽头的洗衣机在转，里面好像是一件白色浴袍。"] }, { card: ["xu", "them", "c_washer"] }],
+        [{ wait: 8 }, { say: ["xu", "them", "洗衣篮最底下有一件湿透的浴袍……袖口上是血吗？"] }, { card: ["xu", "them", "c_robe"] }, { set: "robe_found" }, { inc: ["exp", 20] }]] } ],
+    su_confess: [
+      { typing: ["su", 10] }, { say: ["su", "them", "……"] }, { wait: 4 },
+      { say: ["su", "them", "求你别告诉别人他约过我。我有家庭。"] }, { wait: 4 },
+      { say: ["su", "them", "我没下去。快两点的时候我听见楼下在吵，周屹喊了一句“你疯了”，然后是很大的水声。"] },
+      { wait: 3 }, { card: ["su", "them", "c_sumsg"] }, { wait: 4 },
+      { say: ["su", "them", "我走到窗边拍了一张……很黑。有个穿浴袍的人从泳池往外楼梯走，手里有一点亮光。"] },
+      { card: ["su", "them", "c_suphoto"] }, { set: "su_talked" } ],
+    rescue_ok: [
+      { set: "rescued" }, { unset: "attack_on" }, { inc: ["exp", 100] }, { inc: ["trust", -100] },
+      { wait: 3 }, { say: ["cheng", "them", "我拦住她了。是方以宁。"] }, { wait: 3 },
+      { say: ["cheng", "them", "她手里拿着毛巾，苏棠脖子上有勒痕，人还清醒。"] }, { ev: "S1" },
+      { wait: 3 }, { say: ["fang", "them", "你在查我，对吧。"] }, { wait: 3 }, { say: ["fang", "them", "从你问我门锁的时候开始。"] } ]
+  },
+
+  /* ---------------- 剧情事件 ---------------- */
+  events: [
+    { id: "boot", when: { true: true }, do: [
+      { note: ["值班系统", "已接班：那拉别墅（苏梅岛 · 湄南）6 位住客", "manual"] } ] },
+    { id: "req1", when: { flag: "opened_any" }, do: [
+      { wait: 3 }, { set: "req_zhou" }, { say: ["zhou", "them", "管家 泳池灯一直开着别关 再送点冰块上来"] } ] },
+    { id: "pow1", when: { flag: "act_gen1" }, do: [ { note: ["电力", "发电机燃油 72%，机体状态正常", "power"] } ] },
+    { id: "restore", when: { flag: "act_gen4" }, do: [
+      { stage: 2 }, { clock: "02:10" }, { set: "power_back" }, { amb: "office" },
+      { note: ["电力", "供电已恢复 · 摄像头上线 · 中枢上线", "power"] }, { wait: 2 },
+      { note: ["设备后台", "智能家居中枢已补传 23 条门锁事件", "device"] }, { wait: 2 },
+      { say: ["ops", "them", "恢复了，干得好。记得在住客群里通知一声。"] } ] },
+    { id: "light", when: { flag: "pool_on_after" }, do: [ { run: "discovery" } ] },
+    { id: "sop_done", when: { all: [{ flag: "act_sop1" }, { flag: "act_sop2" }, { flag: "act_sop3" }, { flag: "act_sop4" }] }, do: [
+      { stage: 4 }, { clock: "03:15" }, { amb: "office" },
+      { note: ["值班系统", "进入调查期：从现在起，每次查询、回放、提问都会消耗时间。警方预计 06:00 前后到达。", "report"] },
+      { wait: 3 }, { say: ["fang", "them", "心肺复苏做了二十多分钟……没有反应了。对不起。"] },
+      { wait: 4 }, { say: ["fang", "them", "我是护士，现在这里需要一个人帮你看着。你需要看哪里、问谁，告诉我。"] },
+      { wait: 4 }, { say: ["fang", "them", "还有……我不想乱说。程野昨晚和他吵过架，刚才他一直待在房间不肯下来。"] } ] },
+
+    /* —— 调查期：时间点 —— */
+    { id: "perm", when: { all: [{ stage: 4 }, { clockGte: "03:30" }] }, do: [
+      { set: "perm_asked" }, { say: ["fang", "them", "有件事想请你帮忙。大家都把房门锁了，万一谁出事我进不去。能给我开一下各房门的临时权限吗？我是护士。"] } ] },
+    { id: "flicker", when: { all: [{ stage: 4 }, { clockGte: "05:20" }] }, do: [
+      { fx: "flicker" }, { sfx: "glitch" }, { note: ["监控", "CAM2 大厅 信号中断 40 秒后恢复", "cctv"] } ] },
+    { id: "police", when: { all: [{ stage: 4 }, { clockGte: "06:00" }] }, do: [
+      { say: ["ops", "them", "警方已到达别墅。没有收到你的事件报告。"] }, { wait: 3 }, { end: "accident" } ] },
+
+    /* —— 方以宁的行为（隐藏状态驱动） —— */
+    { id: "x30", when: { all: [{ stage: 4 }, { gte: ["exp", 30] }] }, do: [
+      { wait: 4 }, { say: ["fang", "them", "你在查什么？需要我帮忙吗？"] } ] },
+    { id: "x45", when: { all: [{ stage: 4 }, { gte: ["exp", 45] }] }, do: [
+      { wait: 6 }, { say: ["fang", "them", "露台门……也会有记录吗？监控能看到多早的？"] } ] },
+    { id: "x60p", when: { all: [{ stage: 4 }, { gte: ["exp", 60] }, { not: { flag: "phone_found" } }] }, do: [
+      { set: "phone_gone" }, { val: ["toss", "{now}"] }, { pb: "pb_toss" },
+      { row: ["net", { t: "{now}", dev: "周屹-iPhone", ev: "切换到 AP-泳池" }] },
+      { row: ["sec", { t: "{now}", zone: "玻璃门", ev: "打开 / 关闭" }] },
+      { row: ["net", { t: "{now}", dev: "周屹-iPhone", ev: "断开连接（信号丢失）" }] } ] },
+    { id: "x60r", when: { all: [{ stage: 4 }, { gte: ["exp", 60] }, { not: { flag: "robe_found" } }] }, do: [
+      { set: "robe_washed" }, { row: ["power", { t: "{now}", ev: "二楼洗衣机启动（标准洗 · 45 分钟）" }] } ] },
+    { id: "x70", when: { all: [{ stage: 4 }, { gte: ["exp", 70] }] }, do: [ { set: "fang_knows_su" } ] },
+    { id: "x80", when: { all: [{ stage: 4 }, { gte: ["exp", 80] }, { lt: ["trust", 40] }, { not: { flag: "rescued" } }] }, do: [
+      { wait: 5 }, { say: ["fang", "them", "你在查我，对吧。"] } ] },
+
+    /* —— 第二次安全事件 —— */
+    { id: "attack", when: { all: [{ stage: 4 }, { not: { flag: "su_safe" } }, { not: { flag: "rescued" } }, { any: [{ all: [{ flag: "fang_knows_su" }, { gte: ["exp", 60] }] }, { all: [{ flag: "fang_sent_su" }, { gte: ["exp", 50] }] }] }] }, do: [
+      { if: [{ all: [{ flag: "perm" }, { not: { flag: "lockmode" } }] },
+        [{ set: "attack_on" }, { rescueBy: 10 }, { sfx: "alarm" }, { row: ["lock", { occur: "{now}", recv: "{now}", room: "苏棠", ev: "临时授权开门（方以宁）" }] },
+          { note: ["门锁 · 实时", "苏棠房门：临时授权开门（方以宁）", "device"] }],
+        [{ if: [{ flag: "su_warned" },
+          [{ wait: 4 }, { say: ["su", "them", "以宁刚才来敲门，说给我送药……我没开。"] }, { wait: 3 }, { say: ["su", "them", "她在门外站了很久才走。"] }, { set: "su_safe" }, { set: "knock_failed" }],
+          [{ set: "attack_on" }, { rescueBy: 10 }, { sfx: "alarm" }, { row: ["lock", { occur: "{now}", recv: "{now}", room: "苏棠", ev: "室内把手开门" }] },
+            { note: ["门锁 · 实时", "苏棠房门：室内把手开门", "device"] }]] }]] } ] },
+    { id: "su_dead", when: { all: [{ flag: "attack_on" }, { not: { flag: "rescued" } }, { flag: "rescue_expired" }] }, do: [
+      { set: "su_dead" }, { unset: "attack_on" }, { say: ["grp", "程野", "苏棠出事了。在浴室。没有呼吸了。"] },
+      { wait: 3 }, { say: ["grp", "许蔓", "谁干的？？？"] }, { wait: 4 }, { say: ["grp", "方以宁", "我去拿急救箱。"] } ] }
+  ],
+
+  /* ---------------- 设备与应急按钮 ---------------- */
+  actions: {
+    gen1: { label: "1. 检查发电机燃油与状态", when: { stage: 1 }, once: true, do: [ { clock: "01:38" } ] },
+    gen2: { label: "2. 重置自动切换开关（ATS）", when: { all: [{ stage: 1 }, { flag: "act_gen1" }] }, once: true, do: [ { clock: "01:47" }, { note: ["电力", "ATS 已重置，等待启动指令", "power"] } ] },
+    gen3: { label: "3. 远程启动发电机", when: { all: [{ stage: 1 }, { flag: "act_gen2" }] }, once: true, do: [
+      { clock: "01:55" }, { note: ["电力", "第一次启动失败（低温保护），已自动排队重试", "power"] }, { wait: 3 }, { clock: "01:59" }, { note: ["电力", "发电机已启动，转速稳定", "power"] } ] },
+    gen4: { label: "4. 确认负载并恢复供电", when: { all: [{ stage: 1 }, { flag: "act_gen3" }] }, once: true, do: [] },
+    pool_on: { label: "打开泳池灯", when: { all: [{ flag: "ask_light" }, { stage: 2 }] }, once: true, do: [ { light: ["pool", true] }, { set: "pool_on_after" } ] },
+    sop1: { label: "拨打 1669 急救，按电话指导组织心肺复苏", when: { stage: 3 }, once: true, do: [
+      { clock: "02:55" }, { say: ["grp", "方以宁", "急救在电话里，我在按压。许蔓，帮我数。"] } ] },
+    sop2: { label: "拨打 191 报警，并通知 1155 旅游警察", when: { stage: 3 }, once: true, do: [
+      { clock: "03:00" }, { say: ["ops", "them", "警方回复：上山道路塌方，预计 06:00 前后到达，视清障进度而定。要求保护现场、保存所有记录。"] } ] },
+    sop3: { label: "通知所有人离开泳池区域，保护现场", when: { stage: 3 }, once: true, do: [
+      { clock: "03:05" }, { say: ["grp", "me", "除正在急救的人外，请大家离开泳池平台，不要移动任何物品。"] } ] },
+    sop4: { label: "导出并封存录像与设备日志", when: { stage: 3 }, once: true, do: [ { clock: "03:10" } ] },
+    alarm: { label: "拉响全屋警报", cost: 1, when: { stage: 4 }, do: [
+      { sfx: "alarm" }, { if: [{ flag: "attack_on" },
+        [{ if: [{ any: [{ flag: "cheng_ally" }, { not: { flag: "all_hall" } }] }, [{ run: "rescue_ok" }],
+          [{ say: ["grp", "陆阳", "什么声音？？哪里？？"] }]] }],
+        [{ say: ["grp", "陆阳", "？？？警报响了 怎么了"] }, { inc: ["exp", 5] }]] } ] },
+    lockmode: { label: "卧室门锁切换为“仅本人可开”", cost: 1, when: { stage: 4 }, once: true, do: [
+      { set: "lockmode" }, { note: ["门锁", "所有卧室已切换为仅本人可开，临时授权暂停", "device"] } ] },
+    revoke: { label: "撤销方以宁的临时权限", cost: 1, when: { all: [{ stage: 4 }, { flag: "perm" }] }, once: true, do: [
+      { unset: "perm" }, { if: [{ flag: "attack_on" }, [{ note: ["门锁", "已撤销。门已经开了。", "device"] }], [{ note: ["门锁", "已撤销方以宁的临时权限", "device"] }]] } ] }
+  },
+
+  /* ---------------- 设备日志（when 为空表示一直存在） ---------------- */
+  logs: {
+    // 门锁：occur 发生时间，recv 服务器接收时间
+    lock: [
+      { occur: "00:31", recv: "00:31", room: "方以宁", ev: "门关闭 · 自动上锁" },
+      { occur: "00:33", recv: "00:33", room: "苏棠", ev: "门关闭 · 自动上锁", evid: "C7d", evLabel: "苏棠此后至 02:49 无开门记录" },
+      { occur: "00:35", recv: "00:35", room: "程野", ev: "门关闭 · 自动上锁" },
+      { occur: "01:14", recv: "01:14", room: "主卧", ev: "室内把手开门" },
+      { occur: "01:14", recv: "01:14", room: "主卧", ev: "门关闭 · 自动上锁" },
+      { occur: "01:19", recv: "01:19", room: "程野", ev: "室内把手开门" },
+      { occur: "01:19", recv: "01:19", room: "程野", ev: "门关闭 · 自动上锁" },
+      { occur: "01:41", recv: "02:10", room: "程野", ev: "密码开锁", evid: "C7a", evLabel: "程野 01:41 回房，此后整夜无开门记录" },
+      { occur: "01:41", recv: "02:10", room: "程野", ev: "门关闭 · 自动上锁" },
+      { occur: "01:44", recv: "02:10", room: "方以宁", ev: "室内把手开门", evid: "C1", evLabel: "方以宁 01:44 出门、02:03 回房（发生时间）" },
+      { occur: "01:44", recv: "02:10", room: "方以宁", ev: "门关闭（未上锁 · 门舌受阻）" },
+      { occur: "02:03", recv: "02:10", room: "方以宁", ev: "门打开（未经开锁）", evid: "C1", evLabel: "方以宁 01:44 出门、02:03 回房（发生时间）" },
+      { occur: "02:03", recv: "02:10", room: "方以宁", ev: "门关闭 · 自动上锁" },
+      { occur: "02:08", recv: "02:10", room: "主卧", ev: "室内把手开门" },
+      { occur: "02:08", recv: "02:10", room: "主卧", ev: "门关闭 · 自动上锁" },
+      { occur: "02:12", recv: "02:12", room: "方以宁", ev: "室内把手开门" },
+      { occur: "02:12", recv: "02:12", room: "方以宁", ev: "门关闭 · 自动上锁" },
+      { occur: "02:49", recv: "02:49", room: "苏棠", ev: "室内把手开门" },
+      { occur: "02:49", recv: "02:49", room: "程野", ev: "室内把手开门" }
+    ],
+    // 安防主机：电池 + 4G，停电时照常实时记录
+    sec: [
+      { t: "00:50", zone: "大厅感应", ev: "有人移动" },
+      { t: "01:15", zone: "大厅感应", ev: "有人移动" },
+      { t: "01:15", zone: "玻璃门", ev: "打开 / 关闭" },
+      { t: "01:16", zone: "泳池感应", ev: "有人（间歇）" },
+      { t: "01:19", zone: "露台门", ev: "打开 / 关闭" },
+      { t: "01:20", zone: "泳池感应", ev: "有人（持续）" },
+      { t: "01:35", zone: "大厅感应", ev: "有人移动" },
+      { t: "01:35", zone: "玻璃门", ev: "打开" },
+      { t: "01:37", zone: "玻璃门", ev: "关闭" },
+      { t: "01:37", zone: "大厅感应", ev: "有人移动", evid: "C7c", evLabel: "大厅感应 01:38–02:08 无任何记录（陆阳未离开沙发）" },
+      { t: "01:40", zone: "露台门", ev: "打开 / 关闭" },
+      { t: "01:41", zone: "泳池感应", ev: "有人（间歇）" },
+      { t: "01:45", zone: "露台门", ev: "打开 / 关闭", evid: "C2", evLabel: "露台门 01:45 与 01:58 各开关一次" },
+      { t: "01:49", zone: "泳池感应", ev: "有人（持续）", evid: "B1", evLabel: "泳池感应 01:49–01:57 持续有人，之后到 02:47 无动静" },
+      { t: "01:53", zone: "泳池感应", ev: "有人（持续）" },
+      { t: "01:55", zone: "泳池感应", ev: "有人（剧烈）" },
+      { t: "01:57", zone: "泳池感应", ev: "有人（间歇）" },
+      { t: "01:58", zone: "露台门", ev: "打开 / 关闭", evid: "C2", evLabel: "露台门 01:45 与 01:58 各开关一次" },
+      { t: "02:08", zone: "大厅感应", ev: "有人移动" },
+      { t: "02:12", zone: "大厅感应", ev: "有人移动" },
+      { t: "02:47", zone: "玻璃门", ev: "打开" },
+      { t: "02:47", zone: "泳池感应", ev: "有人（持续）" }
+    ],
+    // 网络：仅代表连接的接入点，不代表精确位置
+    net: [
+      { t: "00:30", dev: "方以宁-iPhone", ev: "连接 AP-二楼" },
+      { t: "00:33", dev: "苏棠-手机", ev: "连接 AP-二楼" },
+      { t: "00:50", dev: "陆阳-手机", ev: "连接 AP-一楼" },
+      { t: "01:15", dev: "周屹-iPhone", ev: "切换到 AP-泳池" },
+      { t: "01:40", dev: "许蔓-手机", ev: "视频通话流量（持续至 02:05）" },
+      { t: "01:43", dev: "程野-手机", ev: "游戏流量（持续至 02:40）" },
+      { t: "01:47", dev: "方以宁-iPhone", ev: "切换到 AP-泳池", evid: "C5", evLabel: "方以宁的手机 01:47–01:58 连着泳池接入点" },
+      { t: "01:56", dev: "苏棠-手机", ev: "数据上传 0.4MB", flag: "su_net" },
+      { t: "01:57", dev: "苏棠-手机", ev: "数据上传 2.1MB（照片同步）", flag: "su_net" },
+      { t: "01:59", dev: "方以宁-iPhone", ev: "切换到 AP-二楼" },
+      { t: "01:59", dev: "周屹-iPhone", ev: "切换到 AP-二楼", evid: "D3", evLabel: "周屹的手机：泳池 → 01:59 二楼 → 02:13 一楼" },
+      { t: "02:13", dev: "周屹-iPhone", ev: "切换到 AP-一楼", evid: "D3", evLabel: "周屹的手机：泳池 → 01:59 二楼 → 02:13 一楼" },
+      { t: "02:13", dev: "方以宁-iPhone", ev: "切换到 AP-一楼" },
+      { t: "02:20", dev: "周屹-iPhone", ev: "发送消息（住客群）" }
+    ],
+    power: [
+      { t: "01:30", ev: "主电网断电；机柜 UPS 接管网络设备" },
+      { t: "01:30", ev: "摄像头（PoE）、智能家居中枢、泳池灯 断电" },
+      { t: "02:10", ev: "发电机带载，供电恢复；泳池灯保持关闭（断电后默认）" }
+    ]
+  },
+
+  /* ---------------- 监控回放 ---------------- */
+  playbacks: [
+    { id: "pb_party", cam: "CAM2", label: "22:30 派对", scene: "party", cost: 5,
+      lines: ["六个人围坐在牌桌边。方以宁负责发牌，用的是左手。", "周屹举杯说话，许蔓低头看手机，陆阳已经有些醉。"],
+      caps: [{ label: "方以宁用左手发牌", ev: "C4" }] },
+    { id: "pb_fight", cam: "CAM3", label: "01:20–01:30 泳池平台", scene: "fight", cost: 5, when: { stageGte: 1 },
+      lines: ["01:20 程野从外楼梯走下来，和独自喝酒的周屹争吵。", "01:27 程野推了周屹一把，周屹踉跄后站稳。", "01:30 画面中断（停电），两人仍在争吵。"],
+      caps: [{ label: "程野推了周屹（01:27）", ev: "R1" }] },
+    { id: "pb_gate", cam: "CAM1", label: "00:00–02:47 大门车道", scene: "gate", cost: 5, when: { stageGte: 4 },
+      lines: ["00:00–01:30 与 02:10–02:47：大门和车道没有任何人员、车辆进出。", "01:30–02:10 无画面（停电）。山路已塌方，车辆无法上山。"],
+      caps: [{ label: "大门全程无人进出", ev: "X1" }] },
+    { id: "pb_hall", cam: "CAM2", label: "02:10–02:30 大厅", scene: "hall", cost: 5, when: { stageGte: 4 },
+      lines: ["02:10 陆阳躺在沙发上，许蔓坐在牌桌边看手机。", "02:12 方以宁从室内楼梯下来，穿着长袖衬衫。画面里只有她没穿浴袍。", "02:19 方以宁走进一楼洗手间，离开画面。许蔓、陆阳一直在画面里。", "02:20 许蔓低头看手机，松了口气。", "02:23 方以宁从洗手间出来，回到牌桌边。"],
+      caps: [{ label: "只有方以宁换了衣服", ev: "C6" }, { label: "02:19–02:23 只有方以宁离开画面", ev: "D1" }] },
+    { id: "pb_found", cam: "CAM3", label: "02:47 泳池平台", scene: "found", cost: 5, when: { stageGte: 4 },
+      lines: ["02:47 泳池灯亮起，池中有一个人脸朝下漂浮。", "许蔓冲出玻璃门。随后其他人陆续赶到。"],
+      caps: [] },
+    { id: "pb_toss", cam: "CAM3", label: "{toss} 泳池平台", scene: "toss", cost: 5, added: true,
+      lines: ["一个穿白色浴袍、拉着帽子的人走到平台边缘。", "那人用左手把一个小物件扔向悬崖外，随后返回屋内。看不清脸。"],
+      caps: [{ label: "有人用左手把东西扔下悬崖", ev: "D5" }] }
+  ],
+
+  /* ---------------- 截图 / 现场画面卡片 ---------------- */
+  cards: {
+    c_hr: { title: "健康 · 周屹的手表", kind: "health", rows: [["01:50", "96 次/分"], ["01:52", "104 次/分"], ["01:54", "131 次/分"], ["01:55", "152 次/分"], ["01:56", "最后有效测量"]],
+      foot: "此后：无有效数据。数据缺失可能由设备未佩戴、接触异常或离线导致。", ev: ["B3", "A5"] },
+    c_call: { title: "通话记录 · 许蔓", kind: "list", rows: [["妈妈", "视频通话 · 01:40 · 25 分钟"], ["周屹", "未接来电 · 02:09"]], ev: ["C7b"] },
+    c_phone: { title: "周屹的手机 · 锁屏（无密码）", kind: "list", rows: [["已发送给 苏棠 · 01:48", "睡了吗 下来一下 有话跟你说"], ["已发送至 毕业十周年🏝 · 02:20", "我在外面抽根烟看台风，你们先睡。"], ["手表", "01:56 后未同步"]],
+      foot: "发现位置：一楼洗手间毛巾柜，压在毛巾下面。", ev: ["D2"] },
+    c_robe: { title: "二楼洗衣篮（许蔓拍摄）", kind: "photo", text: "一件湿透的白色浴袍压在最底下，左袖口有淡红色的血迹。", ev: ["A4"] },
+    c_washer: { title: "二楼洗衣机（许蔓拍摄）", kind: "photo", text: "洗衣机正在运行，剩余 38 分钟。玻璃门里能看到一件白色浴袍。", ev: ["A4w"] },
+    c_sumsg: { title: "苏棠 → 闺蜜 小鹿", kind: "chat", rows: [["01:56", "楼下好像有人吵架……还有很大的水声"], ["01:57", "（图片）"], ["01:58", "算了 可能是我听错了"]], ev: ["A1"] },
+    c_suphoto: { title: "苏棠拍摄 · 01:57", kind: "dark", text: "雨幕里能看到外楼梯的轮廓，一个白色的人形正往上走，人形左侧有一个小小的亮点。", ev: ["C3"] },
+    c_lumsg: { title: "陆阳 → 方以宁 · 11月2日", kind: "chat", rows: [["陆阳 03:12", "以宁 那年的事我一直没敢说"], ["陆阳 03:13", "船是屹哥开的 他喝了酒 安安是从船上掉下去的"], ["陆阳 03:13", "对不起"], ["方以宁 08:40", "谢谢你告诉我。"]], ev: ["E1"] },
+    c_oldgroup: { title: "毕业旅行群（6）· 2016年7月", kind: "chat", rows: [["安安（头像已变灰）", "姐 我到千岛湖啦！师兄们人都好好"], ["周屹", "放心 我们照顾你弟"], ["许蔓 · 2016-07-26", "【新闻】17岁少年夜间独自游泳溺亡"]], ev: ["E2"] },
+    c_debt: { title: "借条（陆阳拍摄）", kind: "photo", text: "借款人陆阳，出借人周屹，金额人民币 80 万元，还款日 2027 年 1 月 5 日。", ev: ["R3"] },
+    c_scene: { title: "现场协作 · 方以宁的镜头", kind: "photo", text: "泳池边，周屹已被盖上毛巾。躺椅旁的小桌上空着，只有一个倒下的酒杯。", ev: [] },
+    c_fangscreen: { title: "现场协作 · 方以宁的屏幕", kind: "chat", rows: [["置顶", "安安 · 2016/07/23"], ["", "（画面很快切回了住客群）"]], ev: ["F1"] }
+  },
+
+  /* ---------------- 证据定义 ---------------- */
+  evidence: {
+    A1: { t: "01:56", label: "苏棠 01:56 发给闺蜜：楼下有人吵架，还有很大的水声", kind: "客观记录" },
+    A3: { t: "03:00", label: "许蔓：方以宁左前臂有新抓痕，她说是被猫抓的", kind: "证言" },
+    A4: { t: "02:03", label: "二楼洗衣篮里湿透的浴袍，左袖口有血迹", kind: "物证" },
+    A4w: { t: "—", label: "有人在深夜把一件浴袍放进洗衣机清洗", kind: "物证（被破坏）" },
+    A5: { t: "01:55", label: "周屹心率 01:54–01:55 从 131 升到 152", kind: "客观记录（辅助）" },
+    B1: { t: "01:49", label: "泳池感应 01:49–01:57 持续有人，之后到 02:47 无动静", kind: "客观记录" },
+    B3: { t: "01:56", label: "周屹手表最后有效测量 01:56", kind: "客观记录（辅助）" },
+    C1: { t: "01:44", label: "方以宁房门 01:44 从室内打开，02:03 重新关上", kind: "客观记录" },
+    C2: { t: "01:45", label: "露台门 01:45 与 01:58 各开关一次", kind: "客观记录" },
+    C3: { t: "01:57", label: "苏棠 01:57 拍到的人：白浴袍，左手有亮光", kind: "客观记录" },
+    C4: { t: "22:30", label: "方以宁是左撇子（派对录像里用左手发牌）", kind: "客观记录（辅助）" },
+    C5: { t: "01:47", label: "方以宁的手机 01:47–01:58 连着泳池接入点", kind: "客观记录（辅助）" },
+    C6: { t: "02:12", label: "02:12 只有方以宁换掉了浴袍", kind: "客观记录（辅助）" },
+    C7a: { t: "01:41", label: "程野 01:41 回房后整夜无开门记录", kind: "排除" },
+    C7b: { t: "01:40", label: "许蔓 01:40–02:05 在和妈妈视频", kind: "排除" },
+    C7c: { t: "01:38", label: "大厅感应 01:38–02:08 无记录，陆阳没离开沙发", kind: "排除" },
+    C7d: { t: "00:33", label: "苏棠房门整夜无开门记录", kind: "排除" },
+    D1: { t: "02:19", label: "02:19–02:23 只有方以宁离开大厅画面，进了洗手间", kind: "客观记录" },
+    D2: { t: "02:20", label: "周屹的手机藏在一楼洗手间毛巾柜", kind: "物证" },
+    D3: { t: "01:59", label: "周屹的手机：泳池 → 01:59 二楼 → 02:13 一楼", kind: "客观记录（辅助）" },
+    D4: { t: "—", label: "方以宁说一楼找过了没有，手机却在一楼被找到", kind: "证言矛盾" },
+    D5: { t: "—", label: "监控拍到有人用左手把东西扔下悬崖", kind: "客观记录" },
+    E1: { t: "11-02", label: "陆阳一个月前告诉方以宁：船是周屹酒后开的", kind: "客观记录" },
+    E2: { t: "2016", label: "毕业旅行群与 2016 年溺亡新闻：死者是方以安", kind: "客观记录" },
+    E3: { t: "—", label: "方以宁承认方以安是她弟弟", kind: "证言" },
+    F1: { t: "—", label: "方以宁手机里置顶的对话：安安 · 2016/07/23", kind: "客观记录（辅助）" },
+    F2: { t: "—", label: "方以宁知道周屹的手机原本放在泳池小桌上", kind: "证言（辅助）" },
+    S1: { t: "—", label: "方以宁试图袭击苏棠，被程野当场拦下", kind: "多人目击" },
+    X1: { t: "—", label: "大门车道全程无外人进出", kind: "排除" },
+    R1: { t: "01:27", label: "程野在泳池边推了周屹一把", kind: "客观记录" },
+    R3: { t: "—", label: "陆阳欠周屹 80 万元", kind: "客观记录" }
+  },
+  logEvidence: {},
+
+  /* ---------------- 事件报告 ---------------- */
+  report: {
+    natures: [["accident", "意外落水"], ["homicide", "疑似他杀"], ["unknown", "无法判断"]],
+    times: [["t1", "01:20–01:30"], ["t2", "01:55–01:57"], ["t3", "02:20–02:30"], ["t4", "02:30–02:47"]],
+    people: [["fang", "方以宁"], ["cheng", "程野"], ["lu", "陆阳"], ["xu", "许蔓"], ["su", "苏棠"], ["none", "无法确定"]],
+    conceals: [["fake", "有人冒充周屹在 02:20 发消息"], ["hide", "有人藏起了周屹的手机"], ["robe", "有人处理了湿浴袍"], ["sudel", "苏棠删除了周屹的消息"]],
+    motives: [["m_fang", "方以宁：为 2016 年死去的弟弟"], ["m_cheng", "程野：股权纠纷"], ["m_lu", "陆阳：80 万欠款"], ["m_xu", "许蔓：婚外情与保险"], ["m_none", "不确定"]],
+    main: { A: ["A1", "A3", "A4", "S1"], B: ["B1", "A1", "C3"], C: ["C1", "C2", "C3", "S1"], D: ["D1", "D2", "D5"], E: ["E1", "E2"] }
+  },
+
+  endings: {
+    dawn: { title: "天亮", text: "警察 06:05 到达。你的报告和封存的记录交给了带队警官。\n\n方以宁没有反抗。她在警车边回头看了一眼别墅二楼的露台。\n\n三天后的新闻：苏梅岛别墅命案嫌疑人被正式起诉。" },
+    late: { title: "迟来的天亮", text: "调查方向是对的。警方带走了方以宁。\n\n但苏棠没能等到天亮。\n\n你反复回看那一夜的操作记录，想找到是哪一步让方以宁知道了苏棠看见过她。" },
+    weak: { title: "证据不足", text: "你的报告指向了方以宁，但关键结论缺少能站住的证据。\n\n警方无法立即确认案件性质，调查继续。方以宁在问询后离开了苏梅岛。\n\n一周后，你收到一条来自她的消息：“谢谢你那天晚上陪着我们。”" },
+    wrong: { title: "方向错误", text: "你的报告把调查重点引向了另一个人。\n\n初期调查围绕错误的方向展开。数月后的公司邮件里提到：案件仍在调查中，方以宁已辞职出国。" },
+    accident: { title: "疑似意外", text: "案件初期按疑似醉酒溺水处理。\n\n交班时你翻到后台的告警列表，方以宁房门 01:44 那条记录静静地排在 23 条补传事件中间，你整晚都没有点开过它。" }
+  },
+  motiveTail: "你的报告里写了 2016 年的事。一个月后，浙江警方重新调查千岛湖溺亡案，其余四人被传唤。",
+  truth: [
+    "00:31 方以宁回房。她问过管家：门关上会自动锁吗？",
+    "01:44 她用毛巾垫住门舌出门，手机带在身上，准备录下周屹的亲口承认。",
+    "01:45 经露台外楼梯下到泳池。01:49 当面质问周屹。",
+    "01:55 周屹说“都十年了，是你弟自己要上船的”。她把他推下水按住，他抓伤了她的左前臂。",
+    "01:57 她拿走小桌上周屹的手机，走上外楼梯。苏棠在窗边拍到了她。",
+    "02:03 冲洗伤口，换上长袖，把湿浴袍塞进洗衣篮最底下，关门。",
+    "02:10 你在群里通知监控恢复。她决定让大家以为周屹还活着。",
+    "02:19 她走进一楼洗手间，用周屹的手机在 02:20 发了那条消息，把手机塞进毛巾柜。",
+    "03:15 她告诉你：程野昨晚和他吵过架。"
+  ]
+};
+
+</script>
+<script>
+/* =========================================================
+   《海岛别墅》剧情引擎（玩法验证版）
+   - 游戏时钟只在剧情脚本或玩家操作时前进（调查期每个操作消耗分钟）
+   - 隐藏状态：counters.trust / counters.exp 等，用 inc 修改
+   - 选项（快捷提问）按条件动态出现，选过即消失
+   - 动作带延时队列，用于人物回复节奏（真实秒）
+   ========================================================= */
+(function () {
+  const D = window.VILLA;
+  const SAVE_KEY = "villa_mvp_save_v1";
+  const SEEN_KEY = "villa_mvp_endings_v1";
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const pad = (n) => String(n).padStart(2, "0");
+  const toMin = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+  const fmtMin = (m) => pad(Math.floor(m / 60) % 24) + ":" + pad(Math.floor(m % 60));
+
+  const E = { state: null, ui: {}, paused: true, toMin, fmtMin };
+
+  E.newState = function () {
+    const st = {
+      v: 1, pt: 0, stage: 0, clock: toMin(D.meta.start),
+      flags: {}, counters: clone(D.meta.counters), fired: {}, chosen: {}, queue: [],
+      chats: {}, evidence: [], evAt: {}, lights: { pool: true }, perm: false, lockMode: false,
+      extra: { lock: [], sec: [], net: [], power: [] }, pbAdded: [], snap: {}, pbSeen: {},
+      report: null, ending: null, endingShown: false, rescueBy: null, log: []
+    };
+    D.contacts.forEach((c) => {
+      st.chats[c.id] = { msgs: clone(D.history[c.id] || []).map((m) => Object.assign({ old: true }, m)), unread: 0, typingUntil: 0, revealed: !c.hidden };
+    });
+    return st;
+  };
+
+  E.start = function (fresh) {
+    if (fresh || !E.load()) E.state = E.newState();
+    E.paused = false;
+    E.check();
+    E.changed();
+  };
+
+  /* ---------- 时间 ---------- */
+  E.clockStr = () => fmtMin(E.state.clock);
+  E.investigating = () => E.state.stage >= 4 && !E.state.ending;
+  // 玩家操作的时间成本：只在调查期生效
+  E.spend = function (min, why) {
+    const st = E.state;
+    if (!min || !E.investigating()) return 0;
+    st.clock += min;
+    st.log.push({ t: E.clockStr(), why: why || "", min });
+    // 第二次安全事件的救援窗口：超过时限仍未有效应对
+    if (st.rescueBy != null && st.clock >= st.rescueBy && st.flags.attack_on && !st.flags.rescued) st.flags.rescue_expired = true;
+    if (E.ui.onSpend) E.ui.onSpend(min, why);
+    E.check();
+    return min;
+  };
+
+  E.fmt = function (str) {
+    if (typeof str !== "string") return str;
+    return str.replace(/\{(\w+)\}/g, (m, k) => (k === "now" ? E.clockStr() : E.state.flags["v_" + k] || m));
+  };
+
+  /* ---------- 主循环（只处理回复节奏） ---------- */
+  E.tick = function () {
+    if (E.paused || !E.state) return;
+    const st = E.state;
+    st.pt += 1;
+    const due = st.queue.filter((q) => q.at <= st.pt);
+    st.queue = st.queue.filter((q) => q.at > st.pt);
+    due.forEach((q) => E.run(q.list));
+    E.check();
+    if (st.pt % 5 === 0) E.save();
+    E.changed();
+  };
+  E.changed = function () { if (E.ui.refresh) E.ui.refresh(); };
+
+  /* ---------- 条件 ---------- */
+  E.test = function (c) {
+    if (c == null || c === true) return true;
+    const st = E.state, k = Object.keys(c)[0], v = c[k];
+    switch (k) {
+      case "true": return true;
+      case "stage": return st.stage === v;
+      case "stageGte": return st.stage >= v;
+      case "flag": return !!st.flags[v];
+      case "not": return !E.test(v);
+      case "all": return v.every(E.test);
+      case "any": return v.some(E.test);
+      case "gte": return (st.counters[v[0]] || 0) >= v[1];
+      case "lt": return (st.counters[v[0]] || 0) < v[1];
+      case "clockGte": return st.clock >= toMin(v);
+      case "hasEv": return st.evidence.includes(v);
+      case "chosen": return !!st.chosen[v];
+      case "fired": return !!st.fired[v];
+      default: console.warn("未知条件", k); return false;
+    }
+  };
+
+  /* ---------- 动作 ---------- */
+  E.run = function (list) {
+    const st = E.state;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i], k = Object.keys(a)[0], v = a[k], rest = list.slice(i + 1);
+      switch (k) {
+        case "wait": if (rest.length) st.queue.push({ at: st.pt + v, list: rest }); return;
+        case "typing": st.chats[v[0]].typingUntil = st.pt + v[1]; if (rest.length) st.queue.push({ at: st.pt + v[1], list: rest }); return;
+        case "if": return E.run((E.test(v[0]) ? v[1] : v[2] || []).concat(rest));
+        case "run": return E.run(D.scripts[v].concat(rest));
+        case "say": addMsg(v[0], v[1], E.fmt(v[2]), v[3]); break;
+        case "card": addMsg(v[0], v[1] || "them", "", v[2] || v[0]); break;
+        case "sys": addMsg(v[0], "sys", E.fmt(v[1])); break;
+        case "set": if (!st.flags[v]) st.flags[v] = true; break;
+        case "unset": delete st.flags[v]; break;
+        case "val": st.flags["v_" + v[0]] = E.fmt(v[1]); break;
+        case "inc": st.counters[v[0]] = Math.max(0, Math.min(100, (st.counters[v[0]] || 0) + v[1])); break;
+        case "stage": st.stage = v; if (E.ui.onStage) E.ui.onStage(v); break;
+        case "clock": st.clock = Math.max(st.clock, toMin(v)); break;
+        case "note": if (E.ui.toast) E.ui.toast(E.fmt(v[0]), E.fmt(v[1]), v[2], v[3]); break;
+        case "ev": E.addEvidence(v, true); break;
+        case "row": { const row = Object.assign({}, v[1]); Object.keys(row).forEach((x) => (row[x] = E.fmt(row[x]))); st.extra[v[0]].push(row); break; }
+        case "pb": if (!st.pbAdded.includes(v)) st.pbAdded.push(v); break;
+        case "light": st.lights[v[0]] = v[1]; break;
+        case "sfx": if (E.ui.sfx) E.ui.sfx(v); break;
+        case "amb": if (E.ui.amb) E.ui.amb(v); break;
+        case "fx": if (E.ui.fx) E.ui.fx(v); break;
+        case "open": if (E.ui.open) Array.isArray(v) ? E.ui.open(v[0], v[1]) : E.ui.open(v); break;
+        case "rescueBy": st.rescueBy = st.clock + v; break;
+        case "end": if (!st.ending) { st.ending = v; st.queue = []; if (E.ui.onEnd) E.ui.onEnd(v); } return;
+        default: console.warn("未知动作", k);
+      }
+    }
+  };
+
+  function addMsg(c, from, text, card) {
+    const st = E.state, ch = st.chats[c];
+    ch.revealed = true; ch.typingUntil = 0;
+    const msg = { from, text, t: E.clockStr() };
+    if (card) { msg.card = card; st.flags["card_" + card] = true; }
+    ch.msgs.push(msg);
+    const viewing = E.ui.isViewingChat && E.ui.isViewingChat(c);
+    if (from !== "me" && from !== "sys" && !viewing) ch.unread += 1;
+    if (E.ui.onMessage) E.ui.onMessage(c, msg, viewing);
+  }
+
+  /* ---------- 事件检查 ---------- */
+  E.check = function () {
+    const st = E.state;
+    if (!st || st.ending) return;
+    for (let pass = 0; pass < 6; pass++) {
+      let any = false;
+      for (const ev of D.events) {
+        if (st.fired[ev.id] || !E.test(ev.when)) continue;
+        st.fired[ev.id] = true; any = true;
+        E.run(ev.do);
+        if (st.ending) return;
+      }
+      if (!any) break;
+    }
+  };
+
+  /* ---------- 玩家操作入口 ---------- */
+  E.options = function (c) {
+    const st = E.state;
+    if (st.ending) return [];
+    return Object.keys(D.options).filter((id) => {
+      const o = D.options[id];
+      return o.c === c && !st.chosen[id] && E.test(o.when) && !(o.drop || []).some((x) => st.chosen[x]);
+    });
+  };
+  E.choose = function (id) {
+    const st = E.state, o = D.options[id];
+    if (!o || st.chosen[id] || st.ending || !E.options(o.c).includes(id)) return;
+    st.chosen[id] = true;
+    addMsg(o.c, "me", E.fmt(o.text));
+    E.spend(o.cost || 0, o.label);
+    if (st.ending) return;
+    E.run(o.do || []);
+    E.check(); E.save(); E.changed();
+  };
+  E.mark = function (f) {
+    if (!E.state || E.state.flags[f]) return;
+    E.state.flags[f] = true;
+    E.check(); E.changed();
+  };
+  E.readChat = function (c) { const ch = E.state.chats[c]; if (ch && ch.unread) { ch.unread = 0; E.changed(); } };
+  E.addEvidence = function (id, silent) {
+    const st = E.state;
+    if (!D.evidence[id]) return false;
+    if (st.evidence.includes(id)) return "dup";
+    st.evidence.push(id); st.evAt[id] = E.clockStr(); st.flags["has_" + id] = true;
+    if (!silent && E.ui.sfx) E.ui.sfx("capture");
+    E.check(); E.save(); E.changed();
+    return true;
+  };
+  // 后台查询：调查期每次查询消耗时间，结果是查询那一刻的快照
+  E.query = function (key, cost) {
+    const st = E.state;
+    E.spend(cost, "查询" + (D.queryNames[key] || key));
+    st.snap[key] = st.clock;
+    E.check(); E.save(); E.changed();
+  };
+  E.snapOf = function (key) {
+    const st = E.state;
+    if (!E.investigating()) return st.clock; // 调查期之前是实时视图
+    return st.snap[key] == null ? -1 : st.snap[key];
+  };
+  E.rows = function (kind) {
+    const st = E.state;
+    return D.logs[kind].concat(st.extra[kind]).filter((r) => r.when == null || E.test(r.when));
+  };
+  E.playbacks = function (cam) {
+    const st = E.state;
+    return D.playbacks.filter((p) => p.cam === cam && (p.when ? E.test(p.when) : true) && (!p.added || st.pbAdded.includes(p.id)));
+  };
+  E.viewPlayback = function (id) {
+    const st = E.state, p = D.playbacks.find((x) => x.id === id);
+    if (!p) return;
+    if (!st.pbSeen[id]) { st.pbSeen[id] = true; E.spend(p.cost || 5, "回放 " + p.label); }
+    st.flags["pb_" + id] = true;
+    E.check(); E.save(); E.changed();
+  };
+  E.act = function (id) {
+    // 设备/应急面板上的按钮
+    const a = D.actions[id];
+    if (!a || !E.test(a.when) || E.state.ending) return false;
+    if (a.once && E.state.flags["act_" + id]) return false;
+    E.state.flags["act_" + id] = true;
+    E.spend(a.cost || 0, a.label);
+    if (E.state.ending) return true;
+    E.run(a.do || []);
+    E.check(); E.save(); E.changed();
+    return true;
+  };
+
+  /* ---------- 报告判定 ---------- */
+  E.submitReport = function (r) {
+    const st = E.state, R = D.report;
+    if (st.ending) return;
+    st.report = r;
+    // 提交报告时袭击仍在进行，没人去救
+    if (st.flags.attack_on && !st.flags.rescued) { st.flags.su_dead = true; delete st.flags.attack_on; }
+    const has = (list, n) => r.ev.filter((x) => list.includes(x)).length >= n;
+    const res = {
+      nature: r.nature === "homicide" && has(R.main.A, 2),
+      time: r.time === "t2" && has(R.main.B, 1),
+      person: r.person === "fang" && has(R.main.C, 2),
+      conceal: r.conceal.includes("fake") && has(R.main.D, 1),
+      motive: r.motive === "m_fang" && has(R.main.E, 1)
+    };
+    st.result = res;
+    let end;
+    if (r.nature === "accident") end = "accident";
+    else if (r.person !== "fang") end = "wrong";
+    else if (res.nature && res.time && res.person && res.conceal) end = st.flags.su_dead ? "late" : "dawn";
+    else end = "weak";
+    E.run([{ end }]);
+    E.markSeen(end);
+    E.save(); E.changed();
+  };
+
+  /* ---------- 存档 ---------- */
+  E.save = function () { try { localStorage.setItem(SAVE_KEY, JSON.stringify(E.state)); } catch (e) {} };
+  E.load = function () {
+    try { const st = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (!st || st.v !== 1) return false; E.state = st; return true; } catch (e) { return false; }
+  };
+  E.hasSave = function () { try { const st = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); return !!(st && st.v === 1 && !st.ending && st.pt > 5); } catch (e) { return false; } };
+  E.clearSave = function () { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} };
+  E.seen = function () { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch (e) { return E._seen || []; } };
+  E.markSeen = function (id) { const s = E.seen(); if (!s.includes(id)) s.push(id); E._seen = s; try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch (e) {} };
+
+  window.Engine = E;
+})();
+
+</script>
+<script>
+/* =========================================================
+   声音：全部由 Web Audio 实时合成，不依赖外部音频文件
+   环境音：值班室的低频空调/电源嗡声 + 远处城市底噪
+   ========================================================= */
+(function () {
+  const A = { ctx: null, master: null, on: true, amb: null, knockTimer: null, mode: "on" };
+
+  A.init = function () {
+    if (A.ctx) { if (A.ctx.state === "suspended") A.ctx.resume(); return; }
+    try {
+      A.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      A.master = A.ctx.createGain();
+      A.master.gain.value = A.on ? 1 : 0;
+      A.master.connect(A.ctx.destination);
+    } catch (e) { A.ctx = null; }
+  };
+
+  function noiseBuffer(sec, brown) {
+    const ctx = A.ctx, len = Math.floor(ctx.sampleRate * sec);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
+    }
+    return buf;
+  }
+
+  A.setEnabled = function (v) {
+    A.on = v;
+    if (A.master) A.master.gain.setTargetAtTime(v ? 1 : 0, A.ctx.currentTime, 0.05);
+  };
+
+  /* ---------- 环境音 ---------- */
+  A.ambient = function (mode) {
+    A.mode = mode;
+    if (!A.ctx) return;
+    const ctx = A.ctx, t = ctx.currentTime;
+    if (!A.amb) {
+      const g = ctx.createGain(); g.gain.value = 0; g.connect(A.master);
+      const src = ctx.createBufferSource(); src.buffer = noiseBuffer(4, true); src.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 380;
+      const ng = ctx.createGain(); ng.gain.value = 0.18;
+      src.connect(lp); lp.connect(ng); ng.connect(g); src.start();
+      const hum = ctx.createOscillator(); hum.frequency.value = 50; const hg = ctx.createGain(); hg.gain.value = 0.018;
+      hum.connect(hg); hg.connect(g); hum.start();
+      const hum2 = ctx.createOscillator(); hum2.frequency.value = 100; const hg2 = ctx.createGain(); hg2.gain.value = 0.008;
+      hum2.connect(hg2); hg2.connect(g); hum2.start();
+      // 紧张阶段：轻微的电流不稳
+      const buzz = ctx.createOscillator(); buzz.type = "sawtooth"; buzz.frequency.value = 120;
+      const bf = ctx.createBiquadFilter(); bf.type = "bandpass"; bf.frequency.value = 2400; bf.Q.value = 8;
+      const bg = ctx.createGain(); bg.gain.value = 0;
+      buzz.connect(bf); bf.connect(bg); bg.connect(g); buzz.start();
+      A.amb = { g, bg };
+    }
+    const level = { on: 0.55, knock: 0.55, tense: 0.62, off: 0 }[mode];
+    A.amb.g.gain.setTargetAtTime(level == null ? 0.55 : level, t, mode === "off" ? 0.08 : 1.2);
+    A.amb.bg.gain.setTargetAtTime(mode === "tense" ? 0.012 : 0, t, 1.5);
+    clearInterval(A.knockTimer);
+    if (mode === "knock" || mode === "tense" || mode === "off") {
+      // 远处偶尔传来的敲击：间隔不规律
+      A.knockTimer = setInterval(() => {
+        if (Math.random() < (mode === "off" ? 0.32 : 0.18)) A.sfx(Math.random() < 0.3 ? "knock3" : "knockFar");
+      }, 7000);
+    }
+  };
+
+  /* ---------- 音效 ---------- */
+  function tone(freq, start, dur, type, vol, dest) {
+    const ctx = A.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    o.connect(g); g.connect(dest || A.master); o.start(start); o.stop(start + dur + 0.05);
+  }
+  function knock(t, vol) {
+    const ctx = A.ctx;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.18);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 260;
+    o.connect(g); g.connect(lp); lp.connect(A.master); o.start(t); o.stop(t + 0.4);
+    const n = ctx.createBufferSource(); n.buffer = noiseBuffer(0.12, false);
+    const nf = ctx.createBiquadFilter(); nf.type = "lowpass"; nf.frequency.value = 500;
+    const ng = ctx.createGain(); ng.gain.setValueAtTime(vol * 0.5, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    n.connect(nf); nf.connect(ng); ng.connect(A.master); n.start(t);
+  }
+
+  A.sfx = function (name) {
+    if (!A.ctx || !A.on) return;
+    const t = A.ctx.currentTime;
+    switch (name) {
+      case "msg": tone(784, t, 0.12, "sine", 0.08); tone(1046, t + 0.09, 0.18, "sine", 0.07); break;
+      case "notify": tone(660, t, 0.1, "triangle", 0.06); tone(880, t + 0.1, 0.16, "triangle", 0.05); break;
+      case "click": tone(1800, t, 0.02, "square", 0.015); break;
+      case "error": tone(220, t, 0.18, "square", 0.04); break;
+      case "send": tone(523, t, 0.08, "sine", 0.05); break;
+      case "boot": [262, 330, 392, 523].forEach((f, i) => tone(f, t + i * 0.12, 1.2, "sine", 0.04)); break;
+      case "buzz": tone(118, t, 0.45, "sawtooth", 0.035); tone(121, t, 0.45, "square", 0.015); break;
+      case "capture": tone(2200, t, 0.03, "square", 0.02); tone(1400, t + 0.05, 0.05, "sine", 0.03); break;
+      case "knock": knock(t, 0.55); break;
+      case "knockFar": knock(t, 0.22); break;
+      case "knock3": knock(t, 0.35); knock(t + 0.9, 0.35); knock(t + 1.8, 0.35); break;
+      case "static": {
+        const n = A.ctx.createBufferSource(); n.buffer = noiseBuffer(0.7, false);
+        const g = A.ctx.createGain(); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+        const hp = A.ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1500;
+        n.connect(hp); hp.connect(g); g.connect(A.master); n.start(t); break;
+      }
+      case "glitch": for (let i = 0; i < 6; i++) tone(200 + Math.random() * 2000, t + i * 0.03, 0.03, "square", 0.02); break;
+    }
+  };
+
+  window.Sound = A;
+})();
+
+</script>
+<script>
+/* =========================================================
+   桌面操作系统：窗口管理、任务栏、开始菜单、通知、对话框
+   与剧情无关，可直接复用到别的桌面叙事游戏
+   ========================================================= */
+(function () {
+  const OS = { wins: {}, z: 20, compact: false, apps: {}, order: [] };
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  OS.esc = esc;
+
+  OS.register = function (id, app) { OS.apps[id] = app; };
+
+  OS.init = function () {
+    OS.desk = $("#desktop");
+    OS.layer = $("#windows");
+    OS.bar = $("#tasks");
+    OS.checkCompact();
+    window.addEventListener("resize", () => { OS.checkCompact(); Object.values(OS.wins).forEach(fitWin); });
+    // 桌面图标
+    const icons = $("#icons");
+    icons.innerHTML = OS.iconList.map((ic) =>
+      '<button class="dicon" data-app="' + ic.app + '" data-arg="' + (ic.arg || "") + '">' +
+      '<span class="dicon-img">' + OS.icon(ic.icon || ic.app, 34) + '<i class="badge" hidden></i></span>' +
+      '<span class="dicon-label">' + esc(ic.label) + "</span></button>").join("");
+    icons.addEventListener("click", (e) => {
+      const b = e.target.closest(".dicon"); if (!b) return;
+      icons.querySelectorAll(".dicon").forEach((x) => x.classList.remove("sel"));
+      b.classList.add("sel");
+      if (OS.compact || e.detail === 0 || OS._touch) OS.open(b.dataset.app, b.dataset.arg || undefined);
+    });
+    icons.addEventListener("pointerdown", (e) => { OS._touch = e.pointerType !== "mouse"; });
+    icons.addEventListener("dblclick", (e) => { const b = e.target.closest(".dicon"); if (b && !OS.compact && !OS._touch) OS.open(b.dataset.app, b.dataset.arg || undefined); });
+    // 开始菜单
+    $("#start").addEventListener("click", (e) => { e.stopPropagation(); OS.toggleMenu(); });
+    document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#startmenu") && !e.target.closest("#start")) OS.toggleMenu(false); });
+    $("#startmenu").addEventListener("click", (e) => {
+      const it = e.target.closest("[data-act]"); if (!it) return;
+      OS.toggleMenu(false);
+      const act = it.dataset.act;
+      if (act.startsWith("app:")) OS.open(act.slice(4));
+      else if (OS.onMenu) OS.onMenu(act);
+    });
+    OS.layer.addEventListener("pointerdown", (e) => { const w = e.target.closest(".win"); if (w) OS.focus(w.dataset.id); }, true);
+  };
+
+  OS.checkCompact = function () {
+    const c = window.innerWidth < 760 || window.innerHeight < 430;
+    OS.compact = c;
+    document.body.classList.toggle("compact", c);
+  };
+
+  OS.toggleMenu = function (force) {
+    const m = $("#startmenu");
+    const show = force == null ? m.hidden : force;
+    m.hidden = !show;
+    $("#start").classList.toggle("on", show);
+  };
+
+  /* ---------- 窗口 ---------- */
+  OS.open = function (appId, arg) {
+    const app = OS.apps[appId];
+    if (!app) return;
+    let w = OS.wins[appId];
+    if (!w) {
+      w = { id: appId, app, data: {}, min: false, max: false };
+      const el = document.createElement("section");
+      el.className = "win"; el.dataset.id = appId;
+      el.innerHTML =
+        '<header class="tb"><span class="tb-ic">' + OS.icon(app.icon || appId, 16) + '</span><span class="tb-t"></span>' +
+        '<span class="tb-btns"><button class="tb-b" data-w="min" title="最小化" aria-label="最小化"><svg viewBox="0 0 10 10"><path d="M1 8h8" /></svg></button>' +
+        '<button class="tb-b" data-w="max" title="最大化" aria-label="最大化"><svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" /></svg></button>' +
+        '<button class="tb-b tb-x" data-w="close" title="关闭" aria-label="关闭"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" /></svg></button></span></header>' +
+        '<div class="wb"></div><div class="rs"></div>';
+      w.el = el; w.body = el.querySelector(".wb");
+      const n = OS.order.length;
+      const dw = OS.desk.clientWidth, dh = OS.desk.clientHeight - 40;
+      const sz = app.size || [560, 420];
+      w.w = Math.min(sz[0], dw - 20); w.h = Math.min(sz[1], dh - 20);
+      if (app.pos === "right") { w.x = dw - w.w - 16; w.y = 14; }
+      else { w.x = Math.max(8, Math.min(dw - w.w - 8, 150 + n * 26 + (app.dx || 0))); w.y = Math.max(8, Math.min(dh - w.h - 8, 24 + n * 22)); }
+      OS.layer.appendChild(el);
+      OS.wins[appId] = w; OS.order.push(appId);
+      el.querySelector(".tb-btns").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-w]"); if (!b) return;
+        e.stopPropagation();
+        const k = b.dataset.w;
+        if (k === "close") { if (app.beforeClose && app.beforeClose(w) === false) return; OS.close(appId); }
+        if (k === "min") OS.minimize(appId);
+        if (k === "max") { w.max = !w.max; fitWin(w); }
+      });
+      el.querySelector(".tb").addEventListener("dblclick", (e) => { if (!e.target.closest(".tb-btns")) { w.max = !w.max; fitWin(w); } });
+      drag(w); resize(w);
+      // 任务栏按钮
+      const tb = document.createElement("button");
+      tb.className = "tbtn"; tb.dataset.id = appId;
+      tb.innerHTML = OS.icon(app.icon || appId, 16) + '<span class="tbtn-t"></span><i class="badge" hidden></i>';
+      tb.addEventListener("click", () => {
+        if (w.min) { OS.restore(appId); return; }
+        if (OS.top === appId) OS.minimize(appId); else OS.focus(appId);
+      });
+      OS.bar.appendChild(tb); w.tbtn = tb;
+      if (app.init) app.init(w, arg);
+      // 事件委托：只绑定一次，内容怎么更新都不会重复绑定
+      ["click", "change", "input", "submit"].forEach((type) => {
+        if (app[type]) w.body.addEventListener(type, (e) => app[type](w, e));
+      });
+      w.sig = null;
+      OS.renderWin(w, true);
+      fitWin(w);
+      if (window.Sound) Sound.sfx("click");
+    } else {
+      if (w.min) OS.restore(appId);
+      if (arg != null && app.onArg) { app.onArg(w, arg); OS.renderWin(w, true); }
+    }
+    OS.focus(appId);
+    if (OS.onOpen) OS.onOpen(appId);
+    return w;
+  };
+
+  OS.renderWin = function (w, force) {
+    const app = w.app;
+    const title = typeof app.title === "function" ? app.title(w) : app.title;
+    if (w.title !== title) { w.title = title; w.el.querySelector(".tb-t").textContent = title; w.tbtn.querySelector(".tbtn-t").textContent = title; }
+    const sig = app.sig ? app.sig(w) : null;
+    let changed = false;
+    if (force || sig == null || sig !== w.sig) {
+      w.sig = sig;
+      // 增量更新：只改变化的节点，保留滚动位置、焦点、展开的下拉框
+      morph(w.body, app.render(w));
+      changed = true;
+    }
+    if (app.after) app.after(w, changed);
+  };
+
+  /* ---------- 增量 DOM 更新 ---------- */
+  function morph(root, html) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    morphChildren(root, tpl.content);
+  }
+  OS.morph = morph;
+  function morphChildren(a, b) {
+    const ac = Array.from(a.childNodes), bc = Array.from(b.childNodes);
+    bc.forEach((y, i) => { if (i < ac.length) morphNode(ac[i], y); else a.appendChild(y); });
+    for (let i = bc.length; i < ac.length; i++) ac[i].remove();
+  }
+  function morphNode(x, y) {
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || (x.nodeType === 1 && x.getAttribute("data-k") !== y.getAttribute("data-k"))) { x.replaceWith(y); return; }
+    if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+    for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of Array.from(y.attributes)) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    const tag = x.nodeName, focused = document.activeElement === x;
+    if (tag === "CANVAS") return;
+    if (tag === "TEXTAREA") { if (!focused && x.value !== y.value) x.value = y.value; return; }
+    if (tag === "INPUT") {
+      if (x.type === "checkbox" || x.type === "radio") x.checked = y.hasAttribute("checked");
+      else if (!focused && x.value !== (y.getAttribute("value") || "")) x.value = y.getAttribute("value") || "";
+      x.disabled = y.hasAttribute("disabled");
+      return;
+    }
+    morphChildren(x, y);
+    if (tag === "SELECT" && !focused) { const o = y.querySelector("option[selected]"); x.value = o ? o.value : (x.options[0] ? x.options[0].value : ""); }
+    if (tag === "BUTTON") x.disabled = y.hasAttribute("disabled");
+  }
+
+  function fitWin(w) {
+    const el = w.el;
+    el.classList.toggle("maxed", w.max || OS.compact);
+    if (w.max || OS.compact) { el.style.left = el.style.top = "0px"; el.style.width = "100%"; el.style.height = "100%"; }
+    else {
+      const dw = OS.desk.clientWidth, dh = OS.desk.clientHeight - 40;
+      w.w = Math.min(w.w, dw); w.h = Math.min(w.h, dh);
+      w.x = Math.max(0, Math.min(w.x, dw - 80)); w.y = Math.max(0, Math.min(w.y, dh - 30));
+      el.style.left = w.x + "px"; el.style.top = w.y + "px"; el.style.width = w.w + "px"; el.style.height = w.h + "px";
+    }
+    if (w.app.onResize) w.app.onResize(w);
+  }
+  OS.fit = fitWin;
+
+  function drag(w) {
+    const tb = w.el.querySelector(".tb");
+    tb.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".tb-btns") || w.max || OS.compact || e.button !== 0) return;
+      const sx = e.clientX, sy = e.clientY, ox = w.x, oy = w.y;
+      tb.setPointerCapture(e.pointerId);
+      const mv = (ev) => { w.x = ox + ev.clientX - sx; w.y = oy + ev.clientY - sy; fitWin(w); };
+      const up = () => { tb.removeEventListener("pointermove", mv); tb.removeEventListener("pointerup", up); tb.removeEventListener("pointercancel", up); };
+      tb.addEventListener("pointermove", mv); tb.addEventListener("pointerup", up); tb.addEventListener("pointercancel", up);
+    });
+  }
+  function resize(w) {
+    const h = w.el.querySelector(".rs");
+    h.addEventListener("pointerdown", (e) => {
+      if (w.max || OS.compact) return;
+      e.preventDefault();
+      const sx = e.clientX, sy = e.clientY, ow = w.w, oh = w.h, mw = (w.app.minSize || [320, 220]);
+      h.setPointerCapture(e.pointerId);
+      const mv = (ev) => { w.w = Math.max(mw[0], ow + ev.clientX - sx); w.h = Math.max(mw[1], oh + ev.clientY - sy); fitWin(w); };
+      const up = () => { h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); };
+      h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up);
+    });
+  }
+
+  OS.focus = function (id) {
+    const w = OS.wins[id]; if (!w) return;
+    if (OS.top !== id) { w.el.style.zIndex = ++OS.z; }
+    OS.top = id;
+    Object.values(OS.wins).forEach((x) => { x.el.classList.toggle("active", x.id === id); x.tbtn.classList.toggle("active", x.id === id && !x.min); });
+    if (w.app.onFocus) w.app.onFocus(w);
+  };
+  OS.minimize = function (id) {
+    const w = OS.wins[id]; if (!w) return;
+    w.min = true; w.el.hidden = true; w.tbtn.classList.remove("active");
+    const next = Object.values(OS.wins).filter((x) => !x.min).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0];
+    OS.top = null;
+    if (next) OS.focus(next.id);
+  };
+  OS.restore = function (id) {
+    const w = OS.wins[id]; if (!w) return;
+    w.min = false; w.el.hidden = false; OS.focus(id); OS.renderWin(w, true);
+  };
+  OS.close = function (id) {
+    const w = OS.wins[id]; if (!w) return;
+    if (w.app.onClose) w.app.onClose(w);
+    w.el.remove(); w.tbtn.remove();
+    delete OS.wins[id]; OS.order = OS.order.filter((x) => x !== id);
+    if (OS.top === id) { OS.top = null; const next = Object.values(OS.wins).filter((x) => !x.min).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0]; if (next) OS.focus(next.id); }
+  };
+  OS.closeAll = function () { Object.keys(OS.wins).forEach(OS.close); };
+  OS.isOpen = function (id) { const w = OS.wins[id]; return !!(w && !w.min); };
+  OS.shake = function (id) { const w = OS.wins[id]; if (!w) return; w.el.classList.remove("shake"); void w.el.offsetWidth; w.el.classList.add("shake"); };
+
+  OS.refresh = function () {
+    Object.values(OS.wins).forEach((w) => { if (!w.min) OS.renderWin(w); });
+    if (OS.onRefresh) OS.onRefresh();
+  };
+  OS.setBadge = function (appId, n) {
+    document.querySelectorAll('.dicon[data-app="' + appId + '"] .badge').forEach((b) => { b.hidden = !n; b.textContent = n > 99 ? "99+" : n; });
+    const w = OS.wins[appId];
+    if (w) { const b = w.tbtn.querySelector(".badge"); b.hidden = !n; b.textContent = n; }
+  };
+
+  /* ---------- 通知 ---------- */
+  OS.toast = function (title, text, appId, arg) {
+    const box = $("#toasts");
+    const t = document.createElement("button");
+    t.className = "toast";
+    t.innerHTML = '<span class="toast-ic">' + OS.icon(appId && OS.apps[appId] ? (OS.apps[appId].icon || appId) : "sys", 20) + '</span><span class="toast-c"><b>' + esc(title) + "</b><span>" + esc(text) + "</span></span>";
+    t.addEventListener("click", () => { t.remove(); if (appId && OS.apps[appId]) OS.open(appId, arg); });
+    box.appendChild(t);
+    while (box.children.length > (OS.compact ? 1 : 3)) box.firstChild.remove();
+    setTimeout(() => t.classList.add("out"), 6200);
+    setTimeout(() => t.remove(), 6700);
+  };
+
+  /* ---------- 对话框 ---------- */
+  OS.dialog = function (o) {
+    const wrap = document.createElement("div");
+    wrap.className = "dlg-wrap";
+    wrap.innerHTML = '<div class="dlg" role="dialog" aria-modal="true"><header class="tb"><span class="tb-t">' + esc(o.title || "系统提示") +
+      '</span></header><div class="dlg-b"><div class="dlg-ic">' + OS.icon(o.icon || "info", 32) + '</div><div class="dlg-txt">' + esc(o.text).replace(/\n/g, "<br>") +
+      '</div></div><footer class="dlg-f">' + (o.buttons || [{ label: "确定" }]).map((b, i) => '<button class="btn' + (b.primary ? " primary" : "") + '" data-i="' + i + '">' + esc(b.label) + "</button>").join("") + "</footer></div>";
+    (o.parent || OS.desk || document.body).appendChild(wrap);
+    wrap.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-i]"); if (!b) return;
+      const btn = (o.buttons || [{}])[+b.dataset.i];
+      wrap.remove();
+      if (btn && btn.fn) btn.fn();
+    });
+    const f = wrap.querySelector(".btn.primary") || wrap.querySelector(".btn"); if (f) f.focus();
+  };
+
+  /* ---------- 图标（内联 SVG，原创） ---------- */
+  const IC = {
+    chat: '<rect x="3" y="5" width="22" height="16" rx="2" fill="#5b7a94"/><path d="M8 21l-1 6 6-6" fill="#5b7a94"/><rect x="7" y="9" width="14" height="2" fill="#e9eef2"/><rect x="7" y="13" width="10" height="2" fill="#e9eef2"/><rect x="14" y="11" width="16" height="13" rx="2" fill="#7f97a8"/><path d="M26 24l2 4-6-4" fill="#7f97a8"/>',
+    cctv: '<rect x="4" y="9" width="20" height="11" rx="1" fill="#59636b"/><rect x="24" y="12" width="5" height="5" fill="#3e464c"/><circle cx="10" cy="14.5" r="3" fill="#1f2529"/><circle cx="10" cy="14.5" r="1.4" fill="#86a7b0"/><rect x="12" y="20" width="3" height="6" fill="#59636b"/><rect x="7" y="26" width="13" height="2" fill="#59636b"/><circle cx="21" cy="12" r="1" fill="#c9534a"/>',
+    archive: '<path d="M3 8h9l2 3h15v16H3z" fill="#b39758"/><path d="M3 12h26v15H3z" fill="#cdb071"/><circle cx="16" cy="17" r="3" fill="#7d6738"/><path d="M10 25c1-4 4-5 6-5s5 1 6 5z" fill="#7d6738"/>',
+    mail: '<rect x="3" y="7" width="26" height="18" rx="1" fill="#d9dde0"/><path d="M3 8l13 10L29 8" fill="none" stroke="#6b7780" stroke-width="2"/><rect x="3" y="7" width="26" height="18" rx="1" fill="none" stroke="#6b7780"/>',
+    eventlog: '<rect x="6" y="5" width="20" height="24" rx="1" fill="#e6e1d3"/><rect x="11" y="3" width="10" height="5" rx="1" fill="#6f7a62"/><rect x="9" y="12" width="14" height="2" fill="#8a8f84"/><rect x="9" y="16" width="14" height="2" fill="#8a8f84"/><rect x="9" y="20" width="9" height="2" fill="#8a8f84"/><rect x="6" y="5" width="20" height="24" rx="1" fill="none" stroke="#7c7a6e"/>',
+    tasks: '<rect x="5" y="4" width="22" height="25" fill="#e9dd9c"/><path d="M5 4h22v4H5z" fill="#d4c379"/><path d="M9 13l2 2 3-4M9 20l2 2 3-4" fill="none" stroke="#6b6130" stroke-width="1.6"/><rect x="16" y="13" width="8" height="1.6" fill="#8d8146"/><rect x="16" y="20" width="8" height="1.6" fill="#8d8146"/>',
+    notepad: '<path d="M7 3h13l6 6v20H7z" fill="#f2f2ee"/><path d="M20 3v6h6" fill="#cfd2cc"/><path d="M7 3h13l6 6v20H7z" fill="none" stroke="#868b85"/><rect x="10" y="13" width="13" height="1.4" fill="#9aa09a"/><rect x="10" y="17" width="13" height="1.4" fill="#9aa09a"/><rect x="10" y="21" width="9" height="1.4" fill="#9aa09a"/>',
+    sys: '<rect x="4" y="6" width="24" height="16" rx="1" fill="#46525c"/><rect x="6" y="8" width="20" height="12" fill="#86a2b2"/><rect x="12" y="23" width="8" height="3" fill="#46525c"/><rect x="9" y="26" width="14" height="2" fill="#46525c"/>',
+    info: '<circle cx="16" cy="16" r="13" fill="#4f6d86"/><rect x="14.6" y="13" width="2.8" height="10" fill="#fff"/><circle cx="16" cy="9" r="1.8" fill="#fff"/>',
+    warn: '<path d="M16 3l14 25H2z" fill="#c9a23c"/><rect x="14.6" y="11" width="2.8" height="9" fill="#2b2b2b"/><circle cx="16" cy="24" r="1.7" fill="#2b2b2b"/>',
+    evidence: '<rect x="5" y="6" width="22" height="20" fill="#c8ccd0"/><rect x="8" y="9" width="16" height="11" fill="#5f6d76"/><path d="M8 20l5-6 4 4 3-3 4 5z" fill="#9fb2bb"/>'
+  };
+  OS.icon = function (name, size) {
+    return '<svg class="ic" width="' + size + '" height="' + size + '" viewBox="0 0 32 32" aria-hidden="true">' + (IC[name] || IC.sys) + "</svg>";
+  };
+
+  window.OS = OS;
+})();
+
+</script>
+<script>
+/* =========================================================
+   监控画面：代码绘制的占位场景（非真实视频）
+   CAM1 大门车道 · CAM2 一楼大厅 · CAM3 泳池平台
+   ========================================================= */
+(function () {
+  const W = 480, H = 270, C = {};
+  let noise = null;
+  const g = (v) => { v = Math.max(0, Math.min(255, Math.round(v))); return "rgb(" + v + "," + v + "," + v + ")"; };
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function poly(x, pts, fill) { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach((p) => x.lineTo(p[0], p[1])); x.closePath(); x.fillStyle = fill; x.fill(); }
+  function makeNoise() {
+    noise = [];
+    for (let k = 0; k < 4; k++) {
+      const c = document.createElement("canvas"); c.width = W; c.height = H;
+      const x = c.getContext("2d"), img = x.createImageData(W, H), d = img.data;
+      for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = Math.random() < 0.5 ? 24 : 0; }
+      x.putImageData(img, 0, 0); noise.push(c);
+    }
+  }
+  function person(x, cx, fy, h, shade, o) {
+    o = o || {};
+    x.save(); x.globalAlpha = o.alpha == null ? 1 : o.alpha; x.fillStyle = g(shade);
+    const w = h * 0.24, hr = h * 0.075;
+    if (o.sit) {
+      x.fillRect(cx - w * 0.45, fy - h * 0.62, w * 0.9, h * 0.34);
+      x.beginPath(); x.arc(cx, fy - h * 0.7, hr, 0, 7); x.fill();
+      x.fillRect(cx - w * 0.45, fy - h * 0.3, w * 1.4, h * 0.1);
+      x.fillRect(cx + w * 0.8, fy - h * 0.3, w * 0.22, h * 0.3);
+    } else if (o.lie) {
+      x.fillRect(cx - h * 0.45, fy - w * 0.5, h * 0.8, w * 0.5);
+      x.beginPath(); x.arc(cx + h * 0.42, fy - w * 0.28, hr, 0, 7); x.fill();
+    } else {
+      x.beginPath(); x.arc(cx, fy - h + hr, hr, 0, 7); x.fill();
+      x.beginPath(); x.moveTo(cx - w * 0.5, fy - h * 0.8); x.lineTo(cx + w * 0.5, fy - h * 0.8); x.lineTo(cx + w * 0.42, fy - h * 0.42); x.lineTo(cx - w * 0.42, fy - h * 0.42); x.closePath(); x.fill();
+      x.fillRect(cx - w * 0.36, fy - h * 0.44, w * 0.3, h * 0.44); x.fillRect(cx + w * 0.06, fy - h * 0.44, w * 0.3, h * 0.44);
+      const armL = o.reach === "left" ? -0.25 : 0;
+      x.save(); x.translate(cx - w * 0.55, fy - h * 0.78); x.rotate(armL * 3); x.fillRect(0, 0, w * 0.14, h * 0.32); x.restore();
+      x.fillRect(cx + w * 0.42, fy - h * 0.78, w * 0.14, h * 0.32);
+      if (o.hood) { x.beginPath(); x.arc(cx, fy - h + hr * 0.9, hr * 1.35, Math.PI, 0); x.fill(); }
+    }
+    x.restore();
+  }
+  function rain(x, t, a) {
+    x.strokeStyle = "rgba(220,230,225," + (a || 0.18) + ")"; x.lineWidth = 1;
+    for (let i = 0; i < 90; i++) { const rx = (i * 53 + t * 260) % (W + 60) - 30, ry = (i * 97 + t * 520) % (H + 40) - 20; x.beginPath(); x.moveTo(rx, ry); x.lineTo(rx - 5, ry + 14); x.stroke(); }
+  }
+
+  /* ---------- 大厅 ---------- */
+  function hall(x, o) {
+    poly(x, [[0, 0], [W, 0], [W, 70], [0, 92]], g(78));
+    poly(x, [[0, 92], [W, 70], [W, H], [0, H]], g(110));
+    x.strokeStyle = g(96);
+    for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(i * 70 - 60, H); x.lineTo(i * 46 + 20, 86); x.stroke(); }
+    poly(x, [[30, 18], [300, 12], [300, 80], [30, 90]], g(128));
+    // 玻璃门（通泳池）
+    poly(x, [[50, 24], [150, 22], [150, 86], [50, 88]], g(36)); x.strokeStyle = g(160); x.lineWidth = 2; x.strokeRect(50, 23, 100, 64); x.lineWidth = 1;
+    x.fillStyle = g(60); x.font = "8px monospace"; x.fillText("→ 泳池", 80, 18);
+    // 洗手间门
+    poly(x, [[330, 20], [372, 18], [372, 104], [330, 106]], g(150)); x.fillStyle = g(60); x.fillText("WC", 344, 30);
+    // 楼梯
+    for (let i = 0; i < 7; i++) poly(x, [[400 + i * 8, 110 - i * 13], [480, 110 - i * 13], [480, 118 - i * 13], [400 + i * 8, 118 - i * 13]], g(140 - i * 6));
+    // 沙发、牌桌
+    poly(x, [[30, 180], [150, 168], [156, 196], [34, 212]], g(64));
+    poly(x, [[200, 150], [310, 142], [316, 160], [204, 170]], g(84)); x.fillStyle = g(60); x.fillRect(214, 168, 4, 22); x.fillRect(300, 158, 4, 22);
+    (o.people || []).forEach((p) => person(x, p.x, p.y, p.h || 110, p.s || 28, p));
+    if (o.flicker && Math.random() < 0.12) { x.fillStyle = "rgba(0,0,0,0.7)"; x.fillRect(0, 0, W, H); }
+  }
+  /* ---------- 泳池平台 ---------- */
+  function pool(x, o) {
+    const lit = o.lit;
+    poly(x, [[0, 0], [W, 0], [W, 110], [0, 110]], g(lit ? 30 : 10));
+    poly(x, [[0, 110], [W, 110], [W, H], [0, H]], g(lit ? 70 : 16));
+    // 泳池
+    poly(x, [[90, 140], [430, 140], [470, 250], [50, 250]], lit ? "rgb(150,185,190)" : g(12));
+    if (lit) { const gr = x.createRadialGradient(260, 200, 10, 260, 200, 200); gr.addColorStop(0, "rgba(230,250,255,0.35)"); gr.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = gr; x.fillRect(0, 100, W, 170); }
+    // 远处悬崖与海
+    x.fillStyle = g(lit ? 22 : 6); x.fillRect(0, 96, W, 14);
+    // 外楼梯（左）
+    for (let i = 0; i < 6; i++) poly(x, [[10 + i * 6, 136 - i * 18], [44 + i * 6, 136 - i * 18], [44 + i * 6, 142 - i * 18], [10 + i * 6, 142 - i * 18]], g(lit ? 90 : 20));
+    // 躺椅与小桌
+    poly(x, [[380, 122], [450, 118], [454, 132], [384, 136]], g(lit ? 120 : 24)); x.fillStyle = g(lit ? 100 : 22); x.fillRect(360, 120, 14, 12);
+    (o.people || []).forEach((p) => person(x, p.x, p.y, p.h || 100, p.s || 24, p));
+    if (o.body) { x.fillStyle = lit ? "rgba(30,40,45,0.85)" : "rgba(0,0,0,0)"; x.beginPath(); x.ellipse(o.bodyX || 250, o.bodyY || 200, 36, 10, -0.2, 0, 7); x.fill(); }
+    if (o.covered) { x.fillStyle = g(200); x.beginPath(); x.ellipse(250, 132, 40, 8, 0, 0, 7); x.fill(); }
+    rain(x, o.t, lit ? 0.22 : 0.12);
+  }
+  /* ---------- 大门 ---------- */
+  function gate(x, o) {
+    poly(x, [[0, 0], [W, 0], [W, 120], [0, 120]], g(14));
+    poly(x, [[0, 120], [W, 120], [W, H], [0, H]], g(46));
+    const gr = x.createRadialGradient(380, 180, 5, 380, 190, 150); gr.addColorStop(0, "rgba(255,255,255,0.3)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+    x.fillStyle = g(70); x.fillRect(376, 30, 4, 150); x.fillStyle = g(230); x.fillRect(366, 28, 24, 5);
+    x.fillStyle = g(120); x.fillRect(120, 90, 8, 110); x.fillRect(260, 90, 8, 110);
+    for (let i = 0; i < 8; i++) { x.fillStyle = g(90); x.fillRect(128 + i * 17, 100, 3, 96); }
+    rain(x, o.t, 0.2);
+  }
+
+  function post(x, o) {
+    x.save(); x.globalCompositeOperation = "multiply"; x.fillStyle = "rgb(196,212,204)"; x.fillRect(0, 0, W, H); x.restore();
+    if (!noise) makeNoise();
+    x.drawImage(noise[Math.floor(Math.random() * 4)], 0, 0);
+    x.fillStyle = "rgba(0,0,0,0.12)"; for (let y = 0; y < H; y += 3) x.fillRect(0, y, W, 1);
+    const vg = x.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, W * 0.65); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.55)"); x.fillStyle = vg; x.fillRect(0, 0, W, H);
+    x.font = "12px 'Courier New', monospace"; x.textAlign = "left";
+    [[8, 18, o.stamp], [8, H - 10, o.label]].forEach(([lx, ly, t]) => { x.fillStyle = "rgba(0,0,0,0.7)"; x.fillText(t, lx + 1, ly + 1); x.fillStyle = "rgba(235,240,235,0.92)"; x.fillText(t, lx, ly); });
+    x.textAlign = "right"; x.fillStyle = "rgba(235,240,235,0.92)";
+    if (o.pb) x.fillText("▶ 回放", W - 10, 18);
+    else if (Math.floor(o.t * 1.2) % 2 === 0) { x.fillStyle = "rgb(230,60,50)"; x.beginPath(); x.arc(W - 46, 14, 4, 0, 7); x.fill(); x.fillStyle = "rgba(235,240,235,0.92)"; x.fillText("REC", W - 10, 18); }
+  }
+  function offline(x, text, t) {
+    x.fillStyle = "#050605"; x.fillRect(0, 0, W, H);
+    if (!noise) makeNoise();
+    for (let i = 0; i < 3; i++) x.drawImage(noise[(Math.floor(t * 20) + i) % 4], 0, 0);
+    x.fillStyle = "rgba(0,0,0,0.6)"; x.fillRect(W / 2 - 90, H / 2 - 18, 180, 34);
+    x.fillStyle = "#dfe6df"; x.font = "14px monospace"; x.textAlign = "center"; x.fillText(text, W / 2, H / 2 + 5);
+  }
+
+  /* ---------- 入口 ---------- */
+  // v: { cam, name, pb, pbT, t, stage, clock(min), clockStr, lights, flags }
+  C.draw = function (canvas, v) {
+    const x = canvas.getContext("2d");
+    if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
+    const t = v.t, s = v.stage, f = v.flags;
+    const stamp = "2026-12-06 " + (v.pb ? v.pb.stamp : v.clockStr + ":" + String(Math.floor(t) % 60).padStart(2, "0"));
+    if (!v.pb && s === 1) { offline(x, "无信号 · 停电", t); return; }
+    if (v.pb) {
+      const k = v.pbT;
+      switch (v.pb.scene) {
+        case "party": hall(x, { people: [{ x: 214, y: 180, sit: true, s: 40 }, { x: 250, y: 176, sit: true, s: 30 }, { x: 286, y: 174, sit: true, s: 50, reach: "left" }, { x: 232, y: 196, sit: true, s: 34 }, { x: 274, y: 194, sit: true, s: 44 }, { x: 90, y: 200, sit: true, s: 26 }] }); break;
+        case "fight": { const shove = (k % 12) > 6 && (k % 12) < 7.2; pool(x, { lit: true, t, people: [{ x: 300, y: 150, h: 96, s: 26 }, { x: shove ? 238 : 250, y: 152, h: 96, s: 40 }] }); break; }
+        case "gate": gate(x, { t }); break;
+        case "hall": {
+          const kk = k % 14, out = kk > 5 && kk < 11;
+          hall(x, { people: [{ x: 90, y: 200, sit: true, s: 26 }, { x: 250, y: 176, sit: true, s: 34 }].concat(out ? [] : [{ x: kk < 3 ? lerp(430, 300, kk / 3) : (kk >= 11 ? lerp(350, 290, (kk - 11) / 3) : lerp(300, 350, (kk - 3) / 2)), y: 182, h: 110, s: 70 }]) });
+          break;
+        }
+        case "found": pool(x, { lit: true, t, body: true, people: [{ x: 120, y: 176, h: 100, s: 30 }] }); break;
+        case "toss": { const kk = k % 10; pool(x, { lit: true, t, covered: true, people: kk < 7 ? [{ x: lerp(160, 300, Math.min(1, kk / 4)), y: 124, h: 70, s: 210, hood: true, reach: kk > 4 && kk < 6 ? "left" : null }] : [] }); break; }
+      }
+    } else if (v.cam === "CAM1") gate(x, { t });
+    else if (v.cam === "CAM2") {
+      const ppl = [{ x: 90, y: 200, sit: true, s: 26 }];
+      if (s === 2) { if (v.clock >= 128) ppl.push({ x: 250, y: 176, sit: true, s: 34 }); if (v.clock >= 132) ppl.push({ x: 286, y: 176, sit: true, s: 70 }); }
+      if (s >= 3) ppl.push({ x: 250, y: 176, sit: true, s: 34 }, { x: 214, y: 178, sit: true, s: 60 });
+      hall(x, { people: ppl, flicker: f.flickering });
+    } else if (v.cam === "CAM3") {
+      if (s === 0) pool(x, { lit: v.lights.pool, t, people: v.clock >= 80 ? [{ x: 300, y: 150, h: 96, s: 26 }, { x: 250, y: 152, h: 96, s: 40 }] : [{ x: 410, y: 134, h: 80, s: 26, sit: true }] });
+      else if (s === 2) pool(x, { lit: v.lights.pool, t, body: true });
+      else if (s === 3) pool(x, { lit: true, t, body: true, people: [{ x: 140, y: 170, h: 96, s: 30 }, { x: 330, y: 168, h: 96, s: 50 }] });
+      else pool(x, { lit: true, t, covered: true });
+    }
+    post(x, { stamp, label: v.cam + " " + v.name, t, pb: !!v.pb });
+  };
+  window.Cams = C;
+})();
+
+</script>
+<script>
+/* =========================================================
+   应用：服务号 / 设备后台 / 监控 / 应急流程 / 证据夹 / 事件报告 / 值班手册
+   render 返回 HTML（系统增量更新）；交互写在 click/change/input/submit
+   ========================================================= */
+(function () {
+  const D = window.VILLA, E = window.Engine, esc = OS.esc;
+  const st = () => E.state;
+  const cost = (n) => (E.investigating() && n ? '<small class="cost">' + n + " 分钟</small>" : "");
+  const evToast = (id, r) => {
+    if (r === true) OS.toast("证据夹", "已存入：" + D.evidence[id].label, "evidence");
+    else if (r === "dup") OS.toast("证据夹", "这一条已经在证据夹里", "evidence");
+  };
+
+  OS.iconList = [
+    { app: "chat", label: "客人服务号" },
+    { app: "device", label: "设备后台" },
+    { app: "cctv", label: "监控录像" },
+    { app: "sop", label: "应急流程" },
+    { app: "evidence", label: "证据夹" },
+    { app: "report", label: "事件报告" },
+    { app: "manual", label: "值班手册" }
+  ];
+
+  function cardHtml(id, opts) {
+    const c = D.cards[id]; if (!c) return "";
+    const s = st();
+    let body = "";
+    if (c.kind === "photo" || c.kind === "dark") body = '<div class="ph ' + c.kind + '"><span>' + esc(c.text) + "</span></div>";
+    else body = '<table class="ct">' + c.rows.map((r) => "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>").join("") + "</table>";
+    const evs = (c.ev || []).map((e) => '<button class="lnk" data-ev="' + e + '"' + (s.evidence.includes(e) ? " disabled" : "") + ">" + (s.evidence.includes(e) ? "已存入" : "存入证据夹") + "：" + esc(D.evidence[e].label) + "</button>").join("");
+    return '<div class="card"><div class="card-h">' + esc(c.title) + "</div>" + body + (c.foot ? '<p class="card-f">' + esc(c.foot) + "</p>" : "") + (evs ? '<div class="card-e">' + evs + "</div>" : "") + "</div>";
+  }
+
+  /* ======================= 客人服务号 ======================= */
+  OS.register("chat", {
+    title: "客人服务号", size: [740, 500], minSize: [420, 320], icon: "chat",
+    init(w, arg) { w.data.sel = arg || "grp"; },
+    onArg(w, arg) { w.data.sel = arg; },
+    sig(w) {
+      const s = st(), ch = s.chats[w.data.sel];
+      const list = D.contacts.filter((c) => s.chats[c.id].revealed).map((c) => c.id + ":" + s.chats[c.id].unread + ":" + s.chats[c.id].msgs.length).join("|");
+      return [w.data.sel, list, E.options(w.data.sel).join(","), ch.typingUntil > s.pt ? "t" : "", s.evidence.length, s.stage, s.ending ? 1 : 0].join("#");
+    },
+    render(w) {
+      const s = st(), sel = w.data.sel, ch = s.chats[sel], c = D.contacts.find((x) => x.id === sel);
+      const list = ["群组", "住客", "公司"].map((gname) => {
+        const items = D.contacts.filter((x) => x.group === gname && s.chats[x.id].revealed);
+        if (!items.length) return "";
+        return '<div class="cl-g">' + gname + "</div>" + items.map((x) => {
+          const xc = s.chats[x.id], last = xc.msgs[xc.msgs.length - 1], un = x.id === sel ? 0 : xc.unread;
+          const prev = last ? (last.card ? "[截图]" : ((last.from !== "me" && last.from !== "them" && last.from !== "sys" ? last.from + "：" : "") + last.text)) : x.sub;
+          const n = E.options(x.id).length;
+          return '<button class="cl-i' + (x.id === sel ? " sel" : "") + '" data-k="' + x.id + '" data-c="' + x.id + '"><span class="av">' + esc(x.avatar) + '</span><span class="cl-m"><b>' + esc(x.name) + "</b><small>" + esc(prev) + "</small></span>" + (un ? '<i class="badge">' + un + "</i>" : (n ? '<i class="dotq" title="可提问"></i>' : "")) + "</button>";
+        }).join("");
+      }).join("");
+      let lastOld = true;
+      const msgs = ch.msgs.map((m) => {
+        let sep = "";
+        if (lastOld && !m.old) { sep = '<div class="m-sep"><span>今晚</span></div>'; lastOld = false; }
+        if (m.from === "sys") return sep + '<div class="m-sys">' + esc(m.text) + "</div>";
+        const me = m.from === "me", name = me ? "你" : (sel === "grp" ? m.from : c.name);
+        return sep + '<div class="m ' + (me ? "me" : "them") + '"><div class="m-h">' + esc(name) + " · " + esc(m.t) + "</div>" + (m.card ? cardHtml(m.card) : '<div class="m-b">' + esc(m.text) + "</div>") + "</div>";
+      }).join("");
+      const opts = E.options(sel).map((id) => '<button class="qr" data-k="' + id + '" data-o="' + id + '">' + esc(D.options[id].label) + cost(D.options[id].cost) + "</button>").join("");
+      return '<div class="chat"><aside class="cl">' + list + "</aside>" +
+        '<div class="cv"><div class="cv-h"><b>' + esc(c.name) + "</b><small>" + esc(c.sub) + "</small>" + (ch.typingUntil > s.pt ? '<em class="typing">对方正在输入…</em>' : "") + "</div>" +
+        '<div class="cv-m" data-k="m-' + sel + '">' + msgs + "</div>" +
+        '<div class="cv-r"><div class="qr-t">' + (E.investigating() ? "提问与回复（会消耗时间）" : "快捷回复") + '</div><div class="qr-l">' + (opts || '<span class="qr-none">暂时没有可以说的</span>') + "</div></div></div></div>";
+    },
+    after(w) {
+      const s = st(), sel = w.data.sel, n = s.chats[sel].msgs.length;
+      if (s.chats[sel].unread) E.readChat(sel);
+      const box = w.body.querySelector(".cv-m");
+      if (box && (w.data.shown !== sel || w.data.count !== n)) {
+        const near = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
+        if (w.data.shown !== sel || near || (s.chats[sel].msgs[n - 1] || {}).from === "me") box.scrollTop = box.scrollHeight;
+        w.data.shown = sel; w.data.count = n;
+      }
+    },
+    click(w, e) {
+      const c = e.target.closest("[data-c]"); if (c) { w.data.sel = c.dataset.c; OS.renderWin(w, true); return; }
+      const o = e.target.closest("[data-o]"); if (o) { Sound.sfx("send"); E.choose(o.dataset.o); return; }
+      const ev = e.target.closest("[data-ev]"); if (ev) evToast(ev.dataset.ev, E.addEvidence(ev.dataset.ev));
+    }
+  });
+
+  /* ======================= 设备后台 ======================= */
+  const TABS = [["lock", "门锁"], ["sec", "安防日志"], ["net", "网络设备"], ["power", "电力"], ["light", "照明"]];
+  OS.register("device", {
+    title: "设备后台 · 那拉别墅", size: [800, 520], minSize: [460, 340], dx: 40, icon: "sys",
+    init(w, arg) { w.data.tab = arg || "lock"; w.data.room = "全部"; w.data.sort = "recv"; w.data.dev = "全部"; },
+    onArg(w, arg) { w.data.tab = arg; },
+    sig(w) {
+      const s = st();
+      return [w.data.tab, w.data.room, w.data.sort, w.data.dev, s.clock, s.stage, JSON.stringify(s.snap), s.evidence.length, JSON.stringify(s.extra), s.lights.pool, Object.keys(s.flags).filter((k) => k.startsWith("act_")).join(",")].join("#");
+    },
+    render(w) {
+      const s = st(), d = w.data;
+      const tabs = '<nav class="tabs">' + TABS.map(([k, n]) => '<button class="tab' + (d.tab === k ? " on" : "") + '" data-tab="' + k + '">' + n + "</button>").join("") + "</nav>";
+      const snap = E.snapOf(d.tab);
+      const inv = E.investigating();
+      const qbar = (key) => inv ? '<div class="qbar"><span>' + (snap < 0 ? "尚未查询。" : "查询时间 " + E.fmtMin(snap) + "，之后的新记录需要重新查询。") + '</span><button class="btn" data-q="' + key + '">' + (snap < 0 ? "查询" : "重新查询") + cost(3) + "</button></div>" : '<div class="qbar"><span>实时视图</span></div>';
+      const evBtn = (r) => r.evid ? '<button class="lnk" data-ev="' + r.evid + '" data-l="' + esc(r.evLabel) + '"' + (s.evidence.includes(r.evid) ? " disabled>已存证" : ">存证") + "</button>" : "";
+      let main = "";
+      const tm = E.toMin;
+      if (d.tab === "lock") {
+        let rows = E.rows("lock").filter((r) => snap >= 0 && tm(r.recv) <= snap && (d.room === "全部" || r.room === d.room));
+        rows.sort((a, b) => d.sort === "recv" ? (tm(b.recv) - tm(a.recv)) || (tm(b.occur) - tm(a.occur)) : (tm(b.occur) - tm(a.occur)));
+        main = qbar("lock") + '<div class="filters"><label>房间 <select data-f="room">' + ["全部", "主卧", "程野", "苏棠", "方以宁", "陆阳"].map((r) => "<option" + (d.room === r ? " selected" : "") + ">" + r + "</option>").join("") + '</select></label><label>排序 <select data-f="sort"><option value="recv"' + (d.sort === "recv" ? " selected" : "") + '>按接收时间</option><option value="occur"' + (d.sort === "occur" ? " selected" : "") + ">按发生时间</option></select></label></div>" +
+          '<div class="scroll grow"><table class="tbl"><thead><tr><th>接收时间</th><th>发生时间</th><th>房间</th><th>事件</th><th></th></tr></thead><tbody>' +
+          (rows.length ? rows.map((r) => "<tr" + (r.recv !== r.occur ? ' class="buf"' : "") + "><td>" + r.recv + "</td><td>" + r.occur + "</td><td>" + esc(r.room) + "</td><td>" + esc(r.ev) + "</td><td>" + evBtn(r) + "</td></tr>").join("") : '<tr><td colspan="5" class="empty">无记录</td></tr>') + "</tbody></table></div>" +
+          '<p class="hint">停电期间中枢离线，门锁事件存在锁内，恢复后补传。补传事件的接收时间晚于发生时间（浅色行）。</p>';
+      } else if (d.tab === "sec") {
+        const rows = E.rows("sec").filter((r) => snap >= 0 && tm(r.t) <= snap).sort((a, b) => tm(b.t) - tm(a.t));
+        main = qbar("sec") + '<div class="scroll grow"><table class="tbl"><thead><tr><th>时间</th><th>防区</th><th>事件</th><th></th></tr></thead><tbody>' +
+          (rows.length ? rows.map((r) => "<tr><td>" + r.t + "</td><td>" + esc(r.zone) + "</td><td>" + esc(r.ev) + "</td><td>" + evBtn(r) + "</td></tr>").join("") : '<tr><td colspan="4" class="empty">无记录</td></tr>') + "</tbody></table></div>" +
+          '<p class="hint">安防主机自带电池和 4G，停电时照常记录。当前为“撤防”状态：只记录，不推送告警。</p>';
+      } else if (d.tab === "net") {
+        const devs = ["全部", "周屹-iPhone", "许蔓-手机", "程野-手机", "苏棠-手机", "陆阳-手机", "方以宁-iPhone"];
+        const rows = E.rows("net").filter((r) => snap >= 0 && tm(r.t) <= snap && (d.dev === "全部" || r.dev === d.dev)).sort((a, b) => tm(b.t) - tm(a.t));
+        main = qbar("net") + '<div class="filters"><label>设备 <select data-f="dev">' + devs.map((x) => "<option" + (d.dev === x ? " selected" : "") + ">" + x + "</option>").join("") + "</select></label></div>" +
+          '<div class="scroll grow"><table class="tbl"><thead><tr><th>时间</th><th>设备</th><th>事件</th><th></th></tr></thead><tbody>' +
+          (rows.length ? rows.map((r) => "<tr><td>" + r.t + "</td><td>" + esc(r.dev) + "</td><td>" + esc(r.ev) + "</td><td>" + evBtn(r) + "</td></tr>").join("") : '<tr><td colspan="4" class="empty">无记录</td></tr>') + "</tbody></table></div>" +
+          '<p class="hint">接入点记录仅用于网络运维，只代表设备连在哪个接入点，不代表精确位置；切换可能延迟约一分钟。</p>';
+        w.data.netRows = rows;
+      } else if (d.tab === "power") {
+        const rows = E.rows("power").filter((r) => snap >= 0 && tm(r.t) <= snap).sort((a, b) => tm(b.t) - tm(a.t));
+        const gens = s.stage === 1 ? '<div class="gen"><h4>发电机远程启动</h4>' + ["gen1", "gen2", "gen3", "gen4"].map((id) => {
+          const a = D.actions[id], done = s.flags["act_" + id], ok = E.test(a.when);
+          return '<button class="btn' + (done ? " on" : "") + '" data-act="' + id + '"' + (done || !ok ? " disabled" : "") + ">" + (done ? "✓ " : "") + esc(a.label) + "</button>";
+        }).join("") + "</div>" : "";
+        main = gens + qbar("power") + '<div class="scroll grow"><table class="tbl"><thead><tr><th>时间</th><th>事件</th></tr></thead><tbody>' +
+          (rows.length ? rows.map((r) => "<tr><td>" + r.t + "</td><td>" + esc(r.ev) + "</td></tr>").join("") : '<tr><td colspan="2" class="empty">无记录</td></tr>') + "</tbody></table></div>" +
+          '<p class="hint">供电状态：' + (s.stage === 1 ? "主电网断电，UPS 供网络设备" : "正常") + "</p>";
+      } else {
+        const can = E.test(D.actions.pool_on.when) && !s.flags.act_pool_on;
+        main = '<div class="lights"><div class="lt"><b>泳池灯</b><span class="' + (s.lights.pool ? "on" : "off") + '">' + (s.lights.pool ? "开" : "关") + "</span>" + (can ? '<button class="btn primary" data-act="pool_on">打开泳池灯</button>' : "") + '</div><div class="lt"><b>大厅照明</b><span class="' + (s.stage === 1 ? "off" : "on") + '">' + (s.stage === 1 ? "断电" : "开") + '</span></div><div class="lt"><b>室外庭院灯</b><span class="off">关（台风模式）</span></div></div>';
+      }
+      return '<div class="dev">' + tabs + '<div class="dev-b" data-k="' + d.tab + '">' + main + "</div></div>";
+    },
+    after(w) {
+      const s = st();
+      if (w.data.tab === "net" && (w.data.netRows || []).some((r) => r.flag === "su_net")) E.mark("su_net");
+      if (w.data.tab === "lock") E.mark("saw_lock");
+    },
+    click(w, e) {
+      const t = e.target.closest("[data-tab]"); if (t) { w.data.tab = t.dataset.tab; OS.renderWin(w, true); return; }
+      const q = e.target.closest("[data-q]"); if (q) { Sound.sfx("click"); E.query(q.dataset.q, 3); return; }
+      const a = e.target.closest("[data-act]"); if (a) { Sound.sfx("click"); E.act(a.dataset.act); return; }
+      const ev = e.target.closest("[data-ev]"); if (ev) evToast(ev.dataset.ev, E.addEvidence(ev.dataset.ev));
+    },
+    change(w, e) {
+      const f = e.target.dataset.f; if (!f) return;
+      w.data[f] = e.target.value; OS.renderWin(w, true);
+    }
+  });
+
+  /* ======================= 监控录像 ======================= */
+  const CAMS = [["CAM1", "大门车道"], ["CAM2", "一楼大厅"], ["CAM3", "泳池平台"]];
+  OS.register("cctv", {
+    title: "监控录像", size: [820, 540], minSize: [460, 360], dx: 80, icon: "cctv",
+    init(w, arg) { w.data.cam = arg || "CAM2"; w.data.pb = null; },
+    onArg(w, arg) { w.data.cam = arg; w.data.pb = null; },
+    sig(w) { const s = st(); return [w.data.cam, w.data.pb, s.stage, E.playbacks(w.data.cam).map((p) => p.id).join(","), s.evidence.length, JSON.stringify(s.pbSeen), s.flags.v_toss].join("#"); },
+    render(w) {
+      const s = st(), d = w.data;
+      const pbs = E.playbacks(d.cam);
+      const cur = d.pb ? D.playbacks.find((p) => p.id === d.pb) : null;
+      const list = CAMS.map(([id, n]) => '<button class="cam-i' + (d.cam === id ? " sel" : "") + '" data-cam="' + id + '"><i class="dot ' + (s.stage === 1 ? "off" : "on") + '"></i><span><b>' + id + "</b> " + n + "<small>" + (s.stage === 1 ? "离线（停电）" : "在线") + "</small></span></button>").join("");
+      const pbList = pbs.length ? pbs.map((p) => '<button class="pb-i' + (d.pb === p.id ? " sel" : "") + '" data-pb="' + p.id + '">' + esc(E.fmt(p.label)) + (s.pbSeen[p.id] ? "" : cost(p.cost)) + "</button>").join("") : '<span class="hint">此机位暂无可回放的片段</span>';
+      const detail = cur ? '<div class="pb-d"><h4>' + esc(E.fmt(cur.label)) + " · 画面要点</h4>" + cur.lines.map((l) => "<p>" + esc(l) + "</p>").join("") +
+        cur.caps.map((c) => '<button class="lnk" data-ev="' + c.ev + '"' + (s.evidence.includes(c.ev) ? " disabled>已截取：" : ">截取为证据：") + esc(c.label) + "</button>").join("") + "</div>" : "";
+      return '<div class="cctv"><div class="cctv-b"><aside class="cam-l">' + list + '</aside><div class="cam-m"><div class="cam-view" data-k="view"><canvas class="cam-cv" width="480" height="270"></canvas></div>' +
+        '<div class="cam-bar"><button class="btn' + (!d.pb ? " on" : "") + '" data-live="1">实时</button><span class="pbs">回放：' + pbList + "</span></div>" + detail + "</div></div></div>";
+    },
+    after(w) { w.canvas = w.body.querySelector(".cam-cv"); },
+    click(w, e) {
+      const d = w.data;
+      const c = e.target.closest("[data-cam]"); if (c) { d.cam = c.dataset.cam; d.pb = null; OS.renderWin(w, true); return; }
+      if (e.target.closest("[data-live]")) { d.pb = null; OS.renderWin(w, true); return; }
+      const p = e.target.closest("[data-pb]"); if (p) { d.pb = p.dataset.pb; d.pbStart = performance.now(); E.viewPlayback(d.pb); OS.renderWin(w, true); return; }
+      const ev = e.target.closest("[data-ev]"); if (ev) { Sound.sfx("capture"); evToast(ev.dataset.ev, E.addEvidence(ev.dataset.ev)); }
+    }
+  });
+
+  /* ======================= 应急流程 ======================= */
+  OS.register("sop", {
+    title: "应急流程", size: [520, 480], minSize: [360, 300], dx: 120, icon: "warn",
+    sig() { const s = st(); return [s.stage, Object.keys(s.flags).filter((k) => /^act_|perm|attack|lockmode/.test(k)).join(","), s.clock].join("#"); },
+    render() {
+      const s = st();
+      const step = (id) => { const a = D.actions[id], done = s.flags["act_" + id], ok = E.test(a.when); return '<li class="' + (done ? "done" : "") + '"><button class="btn' + (done ? " on" : "") + '" data-act="' + id + '"' + (done || !ok ? " disabled" : "") + ">" + (done ? "✓ " : "") + esc(a.label) + "</button></li>"; };
+      const sop = s.stage >= 3 ? "<h4>人员死亡事件处置</h4><ol class=\"sop\">" + ["sop1", "sop2", "sop3", "sop4"].map(step).join("") + "</ol>" : '<p class="hint">当前没有进行中的应急事件。</p>';
+      const ctl = s.stage >= 4 ? "<h4>应急控制</h4><div class=\"ctl\">" + ["alarm", "lockmode", "revoke"].filter((id) => E.test(D.actions[id].when)).map((id) => {
+        const a = D.actions[id], done = a.once && s.flags["act_" + id];
+        return '<button class="btn' + (id === "alarm" ? " danger" : "") + '" data-act="' + id + '"' + (done ? " disabled" : "") + ">" + esc(a.label) + cost(a.cost) + "</button>";
+      }).join("") + "</div><p class=\"hint\">任何卧室门从室内都能直接打开。你只能阻止外面的人进门，不能把人关在房间里。" + (s.flags.perm ? "<br>方以宁持有各房门临时权限。" : "") + "</p>" : "";
+      return '<div class="sopw"><p class="hint">报警 191 · 急救 1669 · 旅游警察 1155</p>' + sop + ctl + "</div>";
+    },
+    click(w, e) { const a = e.target.closest("[data-act]"); if (a) { Sound.sfx("click"); E.act(a.dataset.act); } }
+  });
+
+  /* ======================= 证据夹 ======================= */
+  OS.register("evidence", {
+    title: "证据夹", size: [520, 460], minSize: [340, 260], dx: 160, icon: "evidence", pos: "right",
+    sig() { return st().evidence.join(","); },
+    render() {
+      const s = st();
+      const order = (id) => { const t = D.evidence[id].t; return /^\d\d:\d\d$/.test(t) ? (E.toMin(t) < 12 * 60 ? E.toMin(t) + 1440 : E.toMin(t)) : 9999; };
+      const evs = s.evidence.slice().sort((a, b) => order(a) - order(b));
+      return '<div class="evw"><p class="hint">按事件发生时间排列。共 ' + evs.length + " 条。</p><ul>" + (evs.length ? evs.map((id) => { const e = D.evidence[id]; return "<li><span class=\"et\">" + esc(e.t) + "</span><span>" + esc(e.label) + "<small>" + esc(e.kind) + " · 存入于 " + esc(s.evAt[id]) + "</small></span></li>"; }).join("") : '<li class="empty">还没有证据。日志、回放、截图里有“存证”按钮。</li>') + "</ul></div>";
+    }
+  });
+
+  /* ======================= 事件报告 ======================= */
+  OS.register("report", {
+    title: "事件报告", size: [600, 580], minSize: [380, 360], dx: 200, icon: "eventlog",
+    init(w) { w.data.f = { nature: "", time: "", person: "", conceal: [], motive: "", ev: [] }; },
+    sig(w) { const s = st(); return [s.stage, s.evidence.join(","), JSON.stringify(w.data.f), w.data.msg, s.ending ? 1 : 0].join("#"); },
+    render(w) {
+      const s = st(), f = w.data.f, R = D.report;
+      if (s.stage < 4) return '<div class="rep"><p class="hint">事件报告在进入调查期后开放。</p></div>';
+      const radio = (name, list) => list.map(([v, l]) => '<label class="rad"><input type="radio" name="' + name + '" value="' + v + '"' + (f[name] === v ? " checked" : "") + "><span>" + esc(l) + "</span></label>").join("");
+      const check = (name, list) => list.map(([v, l]) => '<label class="chk"><input type="checkbox" name="' + name + '" value="' + v + '"' + (f[name].includes(v) ? " checked" : "") + "><span>" + esc(l) + "</span></label>").join("");
+      const evs = s.evidence.map((id) => [id, D.evidence[id].label]);
+      return '<div class="rep scroll"><form class="ef"><p class="hint">报告提交给警方和公司，只能提交一次。它不是定罪，而是告诉警方你查到了什么、建议重点关注什么。</p>' +
+        "<fieldset><legend>1. 事件性质</legend>" + radio("nature", R.natures) + "</fieldset>" +
+        "<fieldset><legend>2. 死亡时间区间</legend>" + radio("time", R.times) + "</fieldset>" +
+        "<fieldset><legend>3. 落水时在场的人</legend>" + radio("person", R.people) + "</fieldset>" +
+        "<fieldset><legend>4. 事后的隐瞒行为（可多选）</legend>" + check("conceal", R.conceals) + "</fieldset>" +
+        "<fieldset><legend>5. 可能的动机</legend>" + radio("motive", R.motives) + "</fieldset>" +
+        "<fieldset><legend>6. 附上的证据（证据夹 " + evs.length + " 条）</legend>" + (evs.length ? check("ev", evs) : '<p class="hint">证据夹是空的。</p>') + "</fieldset>" +
+        '<div class="ef-f"><span class="ef-msg">' + esc(w.data.msg || "") + '</span><button class="btn primary" type="submit"' + (s.ending ? " disabled" : "") + ">提交报告</button></div></form></div>";
+    },
+    input(w, e) {
+      const form = e.target.closest("form"); if (!form) return;
+      const fd = new FormData(form), f = w.data.f;
+      ["nature", "time", "person", "motive"].forEach((k) => (f[k] = fd.get(k) || ""));
+      f.conceal = fd.getAll("conceal"); f.ev = fd.getAll("ev");
+    },
+    change(w, e) { this.input(w, e); },
+    submit(w, e) {
+      e.preventDefault();
+      const f = w.data.f;
+      if (!f.nature || !f.time || !f.person || !f.motive) { w.data.msg = "请把 1、2、3、5 项填完"; Sound.sfx("error"); OS.renderWin(w, true); return; }
+      OS.dialog({ title: "提交事件报告", icon: "warn", text: "报告只能提交一次，提交后游戏结束。确定提交吗？", buttons: [{ label: "提交", primary: true, fn: () => E.submitReport(JSON.parse(JSON.stringify(f))) }, { label: "再想想" }] });
+    }
+  });
+
+  /* ======================= 值班手册 ======================= */
+  OS.register("manual", {
+    title: "值班手册 · 那拉别墅", size: [560, 520], minSize: [340, 260], dx: 60, icon: "notepad",
+    sig() { return "m"; },
+    render() {
+      return '<div class="man scroll"><h3>那拉别墅 · 夜间值班手册</h3>' +
+        "<p>你是海风私宅管理曼谷总部的夜间安全与应急值班专员。你能管理别墅的设备、查看公共区域录像、与住客沟通；住客手机里的内容，只有对方愿意发给你时你才能看到。</p>" +
+        "<h4>住客（6 人）</h4><table class=\"tbl\"><tr><th>房间</th><th>住客</th></tr><tr><td>主卧</td><td>周屹（预订人）、许蔓</td></tr><tr><td>2F 东</td><td>程野、陆阳</td></tr><tr><td>2F 西（窗对泳池）</td><td>苏棠、方以宁</td></tr></table>" +
+        '<h4>平面示意</h4><pre class="plan">          [ 悬崖 / 海 ]\n   ┌──────── 泳池平台 CAM3 ────────┐\n   │  躺椅·小桌        泳池          │\n   └──┬───────────────────┬──────┘\n 外楼梯│                玻璃门│\n 到2F露台   ┌─── 一楼大厅 CAM2 ───┐\n           │ 沙发  牌桌  WC  楼梯 │\n           └────── 大门 CAM1 ─────┘\n 二楼：5 间卧室 + 露台门（通外楼梯），走廊尽头洗衣机与洗衣篮</pre>' +
+        "<h4>设备规则</h4><ul>" +
+        "<li>网络设备与录像机由 UPS 供电约 2 小时；摄像头、智能家居中枢、泳池灯走主电网。</li>" +
+        "<li>安防主机（露台门、玻璃门、大厅与泳池感应）自带电池和 4G，停电时照常记录。</li>" +
+        "<li>卧室门锁停电时把事件存在锁内，中枢恢复后补传。每条门锁记录有“发生时间”和“接收时间”。</li>" +
+        "<li>网络记录只表示设备连接了哪个接入点，不代表精确位置。</li>" +
+        "<li>泳池灯断电后默认保持关闭，需要手动打开。</li>" +
+        "<li>任何卧室门从室内都能直接打开（消防要求）。</li>" +
+        "<li>本别墅不饲养任何动物，也不允许携带宠物。</li></ul>" +
+        "<h4>调查期规则</h4><p>发生死亡事件并完成应急处置后进入调查期：每次查询记录 3 分钟、调一段回放 5 分钟、提一个问题 5 分钟、请人去找东西 15 分钟。阅读不花时间。警方预计 06:00 前后到达，在此之前提交事件报告。</p>" +
+        "<p class=\"hint\">所有时间均为泰国时间（UTC+7）。</p></div>";
+    }
+  });
+})();
+
+</script>
+<script>
+/* =========================================================
+   启动、界面钩子、主循环、结局
+   ========================================================= */
+{
+  const D = window.VILLA, E = window.Engine, $ = (s) => document.querySelector(s), esc = OS.esc;
+  let timer = null, queued = false, camLast = 0;
+
+  E.ui = {
+    refresh() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; OS.refresh(); chrome(); }); },
+    toast(title, text, app, arg) { OS.toast(title, text, OS.apps[app] ? app : null, arg); Sound.sfx("notify"); },
+    onMessage(c, msg, viewing) {
+      if (msg.from === "me" || msg.from === "sys") return;
+      Sound.sfx("msg");
+      if (!viewing) { const ct = D.contacts.find((x) => x.id === c); OS.toast(ct.name, msg.card ? "[发来一张截图]" : (c === "grp" ? msg.from + "：" : "") + msg.text, "chat", c); }
+    },
+    isViewingChat(c) { const w = OS.wins.chat; return !!(w && !w.min && w.data.sel === c); },
+    onSpend(min, why) { const el = $("#spent"); el.textContent = "+" + min + " 分钟 · " + why; el.classList.remove("show"); void el.offsetWidth; el.classList.add("show"); },
+    open(app, arg) { OS.open(app, arg); },
+    sfx(n) { Sound.sfx(n === "sting" ? "knock" : n === "alarm" ? "error" : n); if (n === "alarm") { Sound.sfx("buzz"); setTimeout(() => Sound.sfx("error"), 300); } },
+    amb(m) { Sound.ambient(m === "outage" ? "tense" : "on"); },
+    fx(n) { const d = $("#desktop"); d.classList.remove(n); void d.offsetWidth; d.classList.add(n); },
+    onStage(n) { document.body.dataset.stage = n; },
+    onEnd(id) { setTimeout(() => showEnding(id), 1800); }
+  };
+
+  function chrome() {
+    const s = E.state; if (!s) return;
+    $("#clock-t").textContent = E.clockStr();
+    $("#clock-d").textContent = s.stage >= 4 ? "调查期 · 警方约 06:00" : "2026/12/06";
+    OS.setBadge("chat", Object.values(s.chats).reduce((a, c) => a + c.unread, 0));
+    OS.setBadge("evidence", 0);
+    $("#snd").classList.toggle("off", !Sound.on);
+  }
+
+  function showTitle() {
+    clearInterval(timer); timer = null; if (E.state) E.paused = true;
+    $("#title").hidden = false; $("#desktop").hidden = true; $("#card").hidden = true;
+    $("#t-continue").hidden = !E.hasSave();
+    const seen = E.seen();
+    $("#t-seen").textContent = seen.length ? "已达成结局：" + seen.map((k) => "「" + D.endings[k].title + "」").join(" ") + "（" + seen.length + "/5）" : "";
+  }
+  function start(fresh, full) {
+    Sound.init();
+    if (full) { try { const r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+    $("#title").hidden = true; $("#desktop").hidden = false;
+    OS.closeAll();
+    if (fresh) E.clearSave();
+    E.start(fresh);
+    document.body.dataset.stage = E.state.stage;
+    Sound.ambient("on");
+    if (fresh) OS.dialog({ title: "海风私宅管理 · 值班系统", icon: "info", text: "你是曼谷总部的夜间安全与应急值班专员何予，今晚负责苏梅岛那拉别墅。\n\n打开桌面上的程序开始工作（电脑双击，触屏点一下）。先看看「客人服务号」。\n\n这是玩法验证版：画面是代码绘制的占位素材。", buttons: [{ label: "开始值班", primary: true }] });
+    if (E.state.ending) showEnding(E.state.ending);
+    clearInterval(timer);
+    timer = setInterval(() => { if (!document.hidden) E.tick(); }, 1000);
+    requestAnimationFrame(camLoop);
+    chrome();
+  }
+
+  function camLoop(now) {
+    if (!timer) return;
+    requestAnimationFrame(camLoop);
+    if (now - camLast < 90) return;
+    camLast = now;
+    const w = OS.wins.cctv;
+    if (!w || w.min || !w.canvas) return;
+    const s = E.state, pb = w.data.pb ? D.playbacks.find((p) => p.id === w.data.pb) : null;
+    const pbT = pb ? (now - (w.data.pbStart || now)) / 1000 : 0;
+    let pbv = null;
+    if (pb) { const base = (E.fmt(pb.label).match(/\d\d:\d\d/) || ["00:00"])[0]; const sec = Math.floor(pbT) % 60; pbv = { scene: pb.scene, stamp: base + ":" + String(sec).padStart(2, "0") }; }
+    const name = { CAM1: "大门车道", CAM2: "一楼大厅", CAM3: "泳池平台" }[w.data.cam];
+    Cams.draw(w.canvas, { cam: w.data.cam, name, pb: pbv, pbT, t: now / 1000, stage: s.stage, clock: s.clock, clockStr: E.clockStr(), lights: s.lights, flags: s.flags });
+  }
+
+  function showEnding(id) {
+    const s = E.state, en = D.endings[id], r = s.result || {};
+    E.markSeen(id);
+    $("#card-k").textContent = "结局";
+    $("#card-t").textContent = en.title;
+    let text = en.text;
+    if (r.motive && (id === "dawn" || id === "late")) text += "\n\n" + D.motiveTail;
+    $("#card-x").innerHTML = text.split("\n\n").map((p) => "<p>" + esc(p) + "</p>").join("");
+    const items = s.report ? [["事件性质", r.nature], ["死亡时间", r.time], ["在场者", r.person], ["隐瞒行为", r.conceal], ["动机", r.motive]] : [];
+    $("#card-r").innerHTML = items.length ? "<h4>你的报告</h4><ul>" + items.map(([n, ok]) => "<li class=\"" + (ok ? "ok" : "no") + "\">" + (ok ? "✓ " : "✗ ") + n + (ok ? "：结论正确，证据站得住" : "：结论不对，或缺少能支撑它的主证据") + "</li>").join("") + "</ul>" : "";
+    const found = s.evidence.length, keys = ["A1", "A3", "A4", "B1", "C1", "C2", "C3", "D1", "D2", "E1", "E2"].filter((k) => !s.evidence.includes(k));
+    $("#card-t2").innerHTML = "<h4>那一夜（方以宁的视角）</h4><ol>" + D.truth.map((l) => "<li>" + esc(l) + "</li>").join("") + "</ol>" +
+      "<p class=\"cd-s\">你收集了 " + found + " 条证据，用时到 " + E.clockStr() + "。" + (keys.length ? "没找到的关键证据：" + keys.map((k) => D.evidence[k].label).join("；") + "。" : "关键证据全部找到。") + (s.flags.su_dead ? " 苏棠没能活下来。" : s.flags.rescued ? " 苏棠被救了下来。" : "") + "</p>";
+    $("#card").hidden = false;
+    $("#card").scrollTop = 0;
+  }
+
+  OS.onMenu = function (act) {
+    if (act === "sound") { Sound.init(); Sound.setEnabled(!Sound.on); chrome(); }
+    if (act === "full") { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} }
+    if (act === "restart") OS.dialog({ title: "重新开始", icon: "warn", text: "放弃当前进度，从 00:40 重新开始？", buttons: [{ label: "重新开始", primary: true, fn: () => start(true) }, { label: "取消" }] });
+    if (act === "title") { E.save(); OS.closeAll(); showTitle(); }
+  };
+  OS.onOpen = function (app) { if (E.state && !E.paused && app !== "manual") E.mark("opened_any"); };
+
+  OS.init();
+  $("#t-new").addEventListener("click", () => start(true, false));
+  $("#t-full").addEventListener("click", () => start(true, true));
+  $("#t-continue").addEventListener("click", () => start(false, false));
+  $("#snd").addEventListener("click", () => OS.onMenu("sound"));
+  $("#card-restart").addEventListener("click", () => { $("#card").hidden = true; start(true); });
+  $("#card-desk").addEventListener("click", () => { $("#card").hidden = true; });
+  $("#card-title").addEventListener("click", () => { OS.closeAll(); showTitle(); });
+  window.addEventListener("pagehide", () => { if (E.state && timer) E.save(); });
+  showTitle();
+  window.__game = { E, OS, D };
+}
+
+</script>
+</body>
+</html>
