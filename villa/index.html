@@ -570,9 +570,7 @@ body[data-ch="1"] #desktop .wall { transition: filter 1s; }
 .hot.ping rect { animation: hotping 1.8s ease-in-out infinite; stroke-dasharray: none; }
 @keyframes hotping { 0%,100% { stroke: rgba(232,217,176,.2); fill: rgba(232,217,176,0); } 50% { stroke: rgba(232,217,176,.9); fill: rgba(232,217,176,.08); } }
 #room.dark #room-svg .bg { filter: brightness(.7); }
-#room-narr { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(720px, calc(100% - 24px)); background: rgba(0,0,0,.82); border: 1px solid #2c3432; padding: 14px 18px; z-index: 6; cursor: pointer; }
 #room-narr p { margin: 0; font-size: 16px; line-height: 1.85; color: #e2e6e3; }
-#room-talk { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(640px, calc(100% - 24px)); background: rgba(8,10,10,.95); border: 1px solid #39423f; padding: 12px 14px; z-index: 7; }
 .tk-h { margin: 0 0 4px; color: #b9564a; font-size: 13px; letter-spacing: .1em; }
 .tk-l { margin: 0 0 10px; font-size: 16px; line-height: 1.8; }
 #room-talk .acts { display: flex; gap: 6px; }
@@ -664,11 +662,23 @@ body.compact .cl-m small { display: none; }
   .ph-frame { border-radius: 16px; }
 }
 
-#room.phone-open #room-narr { top: 58px; bottom: auto; z-index: 12; left: 12px; transform: none; width: min(300px, calc(100% - 24px)); pointer-events: none; }
-#room.phone-open #room-narr p { font-size: 14px; }
 
 #start.ping { animation: ping 1.8s ease-in-out infinite; box-shadow: inset 0 -2px 0 #e0c07a; }
 #sm-apps .ping { box-shadow: inset 3px 0 0 #e0c07a; }
+
+/* v0.4：底部固定一条给文字，场景只用剩下的空间，任何东西都不会盖住可点的地方 */
+#room-bottom { flex: none; min-height: 118px; max-height: 46vh; overflow-y: auto; background: #0b0e0e; border-top: 1px solid #1f2726; padding: 12px 16px 14px; }
+#room-narr p { margin: 0; font-size: 16px; line-height: 1.85; color: #e2e6e3; max-width: 760px; margin-inline: auto; }
+#room-narr .idle { color: #59625e; font-size: 13px; text-align: center; }
+#room-talk { max-width: 680px; margin: 0 auto; }
+#room-talk[hidden] { display: none; }
+#room.phone-open .ph-narr { position: absolute; left: 12px; top: 58px; width: min(300px, calc(100% - 24px)); z-index: 12; pointer-events: none; background: rgba(0,0,0,.85); border: 1px solid #2c3432; padding: 10px 12px; font-size: 14px; line-height: 1.7; }
+.rbtn .dot { margin-left: 6px; vertical-align: middle; }
+.qr-intent { font-weight: 600; }
+@media (max-width: 760px) { #room-bottom { min-height: 104px; padding: 10px 12px; } #room-narr p { font-size: 15px; } }
+.pick.places { flex-direction: row; flex-wrap: wrap; max-height: 60%; }
+.pick.places .pick-h { width: 100%; }
+.pick.places .pick-i { flex: 1 1 140px; text-align: center; }
 
 </style>
 </head>
@@ -676,7 +686,7 @@ body.compact .cl-m small { display: none; }
 
 <section id="title">
   <div class="t-in">
-    <p class="t-k">桌面模拟 · 悬疑 · 玩法验证版 v0.3</p>
+    <p class="t-k">桌面模拟 · 悬疑 · 玩法验证版 v0.4</p>
     <h1>海岛别墅</h1>
     <p class="t-s">NARA VILLA / KOH SAMUI</p>
     <p class="t-d">台风夜，苏梅岛山上的一栋别墅。六个大学同学在这里过毕业十周年。<br>天亮前，其中一个人会死在泳池里。<br>同一夜，你会从四个人的屏幕里看它。</p>
@@ -735,8 +745,7 @@ body.compact .cl-m small { display: none; }
     <span class="rt-r"><button id="room-phone" class="rbtn">手机</button><button id="room-menu" class="rbtn" aria-label="菜单">≡</button></span>
   </header>
   <svg id="room-svg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
-  <div id="room-narr" hidden></div>
-  <div id="room-talk" hidden></div>
+  <div id="room-bottom"><div id="room-narr"></div><div id="room-talk" hidden></div></div>
   <div id="room-black" hidden></div>
   <div id="phone" hidden></div>
 </section>
@@ -819,7 +828,7 @@ body.compact .cl-m small { display: none; }
   G.reply = function (cid, rid) {
     const ch = G.st.chats[cid], R = G.C().R[rid];
     if (!ch || !ch.replies.includes(rid) || !R) return;
-    ch.replies = [];
+    ch.replies = R.keep ? ch.replies.filter((x) => x !== rid) : [];
     if (R.text) G.msg(cid, "me", R.text);
     if (G.ui.sfx) G.ui.sfx("send");
     R.fn && R.fn();
@@ -1644,7 +1653,7 @@ window.NIGHT = {
     }
     if (pick === "help") {
       const pls = C().places(sel);
-      panel = '<div class="pick"><div class="pick-h">请' + esc(c.name) + "帮你做什么？" + cost(G.CH[4].COST.help) + '<button class="lnk" data-a="cancel">收起</button></div>' +
+      panel = '<div class="pick places"><div class="pick-h">请' + esc(c.name) + "帮你做什么？" + cost(G.CH[4].COST.help) + '<button class="lnk" data-a="cancel">收起</button></div>' +
         (pls.length ? pls.map((p) => '<button class="pick-i' + (p[0] === "rescue" ? " urgent" : "") + '" data-pp="' + p[0] + '">' + esc(p[1]) + "</button>").join("") : '<p class="pick-none">暂时想不到能请' + esc(c.name) + "做什么。</p>") + "</div>";
     }
     return panel + '<div class="cv-r acts">' +
@@ -1670,7 +1679,7 @@ window.NIGHT = {
           table(["发生时间", "接收时间", "房间", "事件"], rows.map((r) => [r.occur, r.recv + (r.recv !== r.occur ? " 补传" : ""), r.room, r.ev, r]));
       }
       if (tab === "sec") body = '<div class="banner">安防主机：独立电池 + 4G，停电期间照常实时记录。</div>' + table(["时间", "区域", "事件"], vis(N.sec).map((r) => [r.t, r.zone, r.ev, r]));
-      if (tab === "net") body = '<div class="banner">网络设备由 UPS 供电。记录的是手机连接的接入点（二楼 / 一楼 / 泳池），不代表精确位置。</div>' + table(["时间", "设备", "事件"], vis(N.net).map((r) => [r.t, r.dev, r.ev, r]));
+      if (tab === "net") body = '<div class="banner">网络设备由 UPS 供电。记录的是手机连接的接入点（二楼 / 一楼 / 泳池），不代表精确位置。</div>' + table(["时间", "设备", "事件"], vis(N.net.concat(st().extra.filter((r) => r.kind === "net")).sort((a, b) => G.toMin(a.t) - G.toMin(b.t))).map((r) => [r.t, r.dev, r.ev, r]));
       if (tab === "power") {
         body = table(["时间", "事件"], vis(N.power).map((r) => [r.t, r.ev, r]));
         if (!ch4() && f.c1_stage >= 1) {
@@ -1925,14 +1934,11 @@ window.NIGHT = {
       // 物品栏
       const inv = s.inv.map((id) => '<button class="inv' + (s.sel === id ? " sel" : "") + '" data-inv="' + id + '">' + esc(c.items[id].name) + "</button>").join("");
       OS.morph($("#room-inv"), inv ? '<span class="mute">物品</span>' + inv : "");
-      // 旁白
-      const n = $("#room-narr");
-      OS.morph(n, s.narr ? '<p>' + esc(s.narr).replace(/\n/g, "<br>") + "</p>" : "");
-      n.hidden = !s.narr;
-      // 与人当面说话（第三章泳池）
-      const talk = $("#room-talk");
-      talk.hidden = !s.talk;
+      // 底部文字条：旁白，或与人当面说话
+      const talk = $("#room-talk"), n = $("#room-narr");
+      talk.hidden = !s.talk; n.hidden = !!s.talk;
       if (s.talk) OS.morph(talk, c.talkHtml());
+      else OS.morph(n, s.narr ? "<p>" + esc(s.narr).replace(/\n/g, "<br>") + "</p>" : '<p class="idle">点房间里的东西，看看。</p>');
       // 黑屏（录音）
       const bl = $("#room-black");
       bl.hidden = !s.f.black;
@@ -1952,14 +1958,13 @@ window.NIGHT = {
         if (used && C().use) C().use(used, id); else C().hot(id);
         G.after(); G.save(); G.changed(); return;
       }
-      if (e.target.closest("#room-narr")) { s.narr = null; G.changed(); return; }
       const ta = e.target.closest("[data-ta]"); if (ta) { C().talk(ta.dataset.ta, ta.dataset.arg); G.save(); G.changed(); }
     }
   };
 
   /* ---------- 手机 ---------- */
   const Phone = {
-    open(app) { st().phone = { app: app || null }; st().narr = null; G.unping("hot:phone"); G.changed(); },
+    open(app) { st().phone = { app: app || null }; st().narr = null; G.changed(); },
     close() { st().phone = null; G.changed(); },
     render() {
       const s = st(), ph = $("#phone"), c = C();
@@ -1973,7 +1978,8 @@ window.NIGHT = {
           return '<button class="ph-app' + (s.ping === "p:" + a.id ? " ping" : "") + '" data-pa="' + a.id + '"><span class="ph-ic ic-' + a.id + '">' + a.glyph + "</span><span>" + esc(a.name) + "</span>" + (un ? '<i class="dot"></i>' : "") + "</button>";
         }).join("") + "</div>";
       } else body = this[app] ? this[app](s, s.phone) : "";
-      OS.morph(ph, '<div class="ph-frame">' + top + '<div class="ph-scr">' + body + "</div>" +
+      const pn = s.narr && s.phone.app !== "msg" ? '<div class="ph-narr">' + esc(s.narr).replace(/\n/g, "<br>") + "</div>" : "";
+      OS.morph(ph, pn + '<div class="ph-frame">' + top + '<div class="ph-scr">' + body + "</div>" +
         '<div class="ph-nav">' + (app ? '<button data-pb="back">‹ 返回</button>' : "<span></span>") + '<button data-pb="home">主屏</button><button data-pb="close">放下手机</button></div></div>');
       const box = ph.querySelector(".ph-chat .cv-m");
       if (box && (this._n !== box.childElementCount || this._c !== s.phone.c)) { box.scrollTop = box.scrollHeight; this._n = box.childElementCount; this._c = s.phone.c; }
@@ -2078,7 +2084,11 @@ window.NIGHT = {
       '<rect x="400" y="400" width="90" height="34" rx="10" fill="' + c(110) + '"/>' +
       '<rect x="720" y="430" width="110" height="80" fill="' + c(56) + '"/>';
     if (o.phoneGlow) out += '<rect x="752" y="420" width="44" height="12" rx="3" fill="rgba(200,225,240,.85)"/><circle cx="774" cy="426" r="40" fill="rgba(160,200,230,.12)"/>';
-    if (o.bag) out += '<rect x="560" y="370" width="70" height="60" rx="6" fill="' + c(70) + '"/>';
+    if (o.bag) out += '<rect x="850" y="470" width="100" height="70" rx="8" fill="' + c(72) + '"/><rect x="885" y="458" width="30" height="14" rx="4" fill="none" stroke="' + c(90) + '" stroke-width="3"/>';
+    if (o.painting) out += '<rect x="430" y="150" width="160" height="110" fill="' + c(64) + '" stroke="' + c(96) + '" stroke-width="5"/><path d="M440 240 L490 190 L530 225 L560 200 L580 240 Z" fill="' + c(80) + '"/>';
+    if (o.wardrobe) out += '<rect x="420" y="130" width="180" height="300" fill="' + c(60) + '" stroke="' + c(82) + '" stroke-width="4"/><line x1="510" y1="130" x2="510" y2="430" stroke="' + c(82) + '" stroke-width="3"/><circle cx="500" cy="280" r="5" fill="' + c(120) + '"/><circle cx="520" cy="280" r="5" fill="' + c(120) + '"/>';
+    if (o.note) out += '<rect x="120" y="434" width="46" height="18" fill="' + c(200) + '" transform="rotate(-6 143 443)"/>';
+    if (o.shirt) out += '<rect x="440" y="455" width="90" height="26" rx="4" fill="' + c(130) + '"/>';
     return out;
   };
   window.Room = Room; window.Phone = Phone;
@@ -2093,7 +2103,7 @@ window.NIGHT = {
 (function () {
   const G = window.Game;
   const C = {
-    no: 1, title: "值班", who: "何予", role: "海风私宅管理 · 夜间值班 · 曼谷", start: "01:08", mode: "desk",
+    no: 1, title: "值班", who: "何予", role: "海风私宅管理 · 夜间值班 · 曼谷", start: "01:12", mode: "desk",
     intro: "台风夜。你在曼谷总部值夜班，远程照看苏梅岛山上的那拉别墅。\n别墅里住着六个大学同学，在过毕业十周年。今晚没有驻场人员，山路在 00:20 塌了。\n有什么事，只能靠你屏幕上的这些东西。",
     icons: [
       { app: "chat", label: "客人服务号" },
@@ -2124,25 +2134,39 @@ window.NIGHT = {
         { from: "them", t: "23:30", text: "Hi 何予，台风橙色预警。那拉别墅那条山路 00:20 塌方了，客人今晚下不了山。有事按手册走，随时找我。" },
         { from: "me", t: "23:32", text: "收到。" }
       ],
-      xu: [{ from: "them", t: "01:08", text: "您好。他今晚喝多了，如果他找你要烟，请别给他。他戒了两年了。", fresh: true }]
+      xu: [{ from: "them", t: "01:08", text: "您好。他今晚喝多了，如果他找你要烟，请别给他。他戒了两年了。" }],
+      cheng: [{ from: "them", t: "01:10", text: "2F WiFi 很卡。latency 三百多。" }],
+      fang: [{ from: "them", t: "01:12", text: "您好，打扰了。晚上房门关上会自动锁吗？我怕出去透气把自己锁在外面。" }]
     },
     init() {
       const st = G.st;
-      st.chats.xu.unread = 1;
-      G.replies("xu", ["xu1"]);
+      ["xu", "cheng", "fang"].forEach((c) => { st.chats[c].unread = 1; });
+      G.replies("xu", ["xu_ok", "xu_ask"]);
+      G.replies("cheng", ["ch_reboot", "ch_wait"]);
+      G.replies("fang", ["fa_yes", "fa_warn", "fa_where"]);
       st.f.c1_stage = 0;           // 0 正常 1 停电 2 恢复 3 发现
       st.f.pool = true;            // 泳池灯
-      G.ping("app:chat");
+      G.ping("app:chat");          // 只在开头教一次：之后不再有任何引导信号
     },
     camStage() { const s = G.st.f.c1_stage; return s === 3 ? 2 : s; },
 
+    // 意图选项：按钮只写“想怎么做”，具体说了什么、对方怎么回，选了才知道
     R: {
-      xu1: { text: "好的，我记下了。今晚不会提供香烟。", fn() { G.typing("xu", 2, "c1_xu_ok"); } },
-      fang1: { text: "会自动锁，室内随时可以直接打开。出门请带上房卡。", fn() { G.typing("fang", 3, "c1_fang_ok"); } },
-      grp1: { text: "（群）主电网停电，我正在远程启动发电机，网络不受影响。请大家待在室内，别去泳池和露台。", fn() { G.typing("grp", 3, "c1_grp_ack"); } },
-      grp2: { text: "（群）各位，别墅供电和监控已经恢复。外面风雨很大，请大家待在室内。", fn() { G.later(5, "c1_fake"); } },
-      xu2: { text: "好的，我现在远程打开泳池灯。", fn() { G.set("ask_light"); G.ping("app:device"); } },
-      xu3: { text: "我马上联系急救。请先别一个人下水，叫上其他人！", fn() { G.later(4, "c1_end"); } }
+      xu_ok: { label: "答应她", text: "好的，我记下了。今晚不会提供香烟。", fn() { G.typing("xu", 2, "c1_say", ["xu", ["谢谢。"]]); handled(); } },
+      xu_ask: { label: "问问他怎么了", text: "好的，我记下了。周先生今晚还好吗？", fn() { G.typing("xu", 3, "c1_say", ["xu", ["他下午收到一条消息，之后就一直在喝。", "没说是谁发的。麻烦你了。"]]); handled(); } },
+      ch_reboot: { label: "远程重启二楼网络", text: "我远程重启一下二楼的接入点，大约一分钟。", fn() { G.st.extra.push({ kind: "net", t: "01:13", dev: "AP-二楼", ev: "远程重启" }); G.typing("cheng", 4, "c1_say", ["cheng", ["OK。好了。"]]); handled(); } },
+      ch_wait: { label: "请他稍等", text: "台风影响了上行带宽，我先观察一下，稍等。", fn() { G.typing("cheng", 3, "c1_say", ["cheng", ["……行吧。"]]); handled(); } },
+      fa_yes: { label: "如实回答", text: "会自动锁，室内随时可以直接打开。出门请带上房卡。", fn() { G.keepCarry({ c1_door: "yes" }); G.typing("fang", 3, "c1_say", ["fang", ["明白了，谢谢您……这么晚还在值班。"]]); handled(); } },
+      fa_warn: { label: "劝她别出门", text: "会自动锁。台风天，建议您今晚不要离开房间。", fn() { G.keepCarry({ c1_door: "warn" }); G.typing("fang", 3, "c1_say", ["fang", ["……好的。谢谢。"]]); handled(); } },
+      fa_where: { label: "问她要去哪", text: "会自动锁。您是要出去吗？外面风雨很大。", fn() { G.keepCarry({ c1_door: "where" }); G.typing("fang", 3, "c1_say", ["fang", ["就去露台透透气。谢谢您……这么晚还在值班。"]]); handled(); } },
+      grp1: { label: "通知大家停电了", text: "（群）主电网停电，我正在远程恢复，网络不受影响。", fn() { G.typing("grp", 3, "c1_say", ["grp", ["收到。"], "程野"]); } },
+      grp1b: { label: "让大家别出房间", text: "（群）停电了，外面风雨很大，请大家待在房间里，别去泳池和露台。", fn() { G.typing("grp", 3, "c1_say", ["grp", ["好的"], "许蔓"]); } },
+      grp2: { label: "通知供电恢复", text: "（群）各位，别墅供电和监控已经恢复。", fn() { G.later(5, "c1_fake"); } },
+      grp2b: { label: "提醒大家待在室内", text: "（群）供电已恢复。外面风雨很大，请大家今晚待在室内。", fn() { G.later(5, "c1_fake"); } },
+      xu2: { label: "去开泳池灯", text: "好的，我现在远程打开泳池灯。", fn() { G.set("ask_light"); } },
+      xu2b: { label: "先查他的手机在哪", text: "我先查一下他的手机连着哪个网络。", fn() { G.set("ask_light"); G.typing("xu", 6, "c1_say", ["xu", ["好。……也麻烦你把泳池灯打开。"]]); } },
+      xu3: { label: "马上联系急救", text: "我马上联系急救！", fn() { G.later(4, "c1_end"); } },
+      xu3b: { label: "让她叫上其他人", text: "先别一个人下水！叫上其他人一起去！", fn() { G.later(4, "c1_end"); } }
     },
 
     // 发电机操作（设备后台 › 电力）
@@ -2170,9 +2194,9 @@ window.NIGHT = {
   };
 
   const S = G.S;
-  S.c1_xu_ok = () => { G.msg("xu", "them", "谢谢。"); G.later(3, "c1_fang"); };
-  S.c1_fang = () => { G.at("01:12"); G.msg("fang", "them", "您好，打扰了。晚上房门关上会自动锁吗？我怕出去透气把自己锁在外面。"); G.replies("fang", ["fang1"]); };
-  S.c1_fang_ok = () => { G.msg("fang", "them", "明白了，谢谢您……这么晚还在值班。"); G.later(7, "c1_outage"); };
+  // 三位客人的消息都处理完，才轮到这一夜往下走
+  function handled() { const f = G.st.f; f.c1_handled = (f.c1_handled || 0) + 1; if (f.c1_handled === 3) G.later(9, "c1_outage"); }
+  S.c1_say = (a) => { const [c, lines, from] = a; lines.forEach((l) => G.msg(c, from || "them", l)); };
   S.c1_outage = () => {
     G.at("01:30"); G.st.f.c1_stage = 1; G.st.f.pool = false; G.st.f.gen_msg = "主电网断电。发电机待机。";
     if (G.ui.fx) G.ui.fx("blackout");
@@ -2180,18 +2204,15 @@ window.NIGHT = {
     if (G.ui.amb) G.ui.amb("tense");
     G.msg("grp", "陆阳", "停电了？？");
     G.msg("grp", "许蔓", "什么都看不见了");
-    G.replies("grp", ["grp1"]);
-    G.ping("app:device");
+    G.replies("grp", ["grp1", "grp1b"]);
   };
-  S.c1_grp_ack = () => { G.msg("grp", "程野", "收到。"); };
   S.c1_restore = () => {
     const f = G.st.f;
     G.at("02:10"); f.c1_stage = 2; f.gen_msg = "发电机带载，供电已恢复。";
     if (G.ui.sfx) G.ui.sfx("boot");
     if (G.ui.amb) G.ui.amb("on");
     G.st.chats.grp.replies = [];
-    G.replies("grp", ["grp2"]);
-    G.ping("app:chat");
+    G.replies("grp", ["grp2", "grp2b"]);
     G.save(); G.changed();
   };
   S.c1_fake = () => {
@@ -2199,7 +2220,7 @@ window.NIGHT = {
     G.msg("grp", "周屹", "我在外面抽根烟看台风，你们先睡。");
     G.later(9, "c1_xu_ask");
   };
-  S.c1_xu_ask = () => { G.at("02:31"); G.msg("xu", "them", "他不接电话。能帮我把泳池灯打开吗？我想从窗户看看他在不在外面。"); G.replies("xu", ["xu2"]); };
+  S.c1_xu_ask = () => { G.at("02:31"); G.msg("xu", "them", "他不接电话。能帮我把泳池灯打开吗？我想从窗户看看他在不在外面。"); G.replies("xu", ["xu2", "xu2b"]); };
   S.c1_seen1 = () => { G.msg("xu", "them", "灯开了。"); G.typing("xu", 5, "c1_seen2"); };
   S.c1_seen2 = () => { G.msg("xu", "them", "池子里是什么"); G.typing("xu", 2, "c1_seen3"); };
   S.c1_seen3 = () => {
@@ -2207,8 +2228,7 @@ window.NIGHT = {
     G.msg("xu", "them", "那是什么？？？");
     G.msg("grp", "许蔓", "周屹在水里！！！快来人！！！");
     if (G.ui.sfx) G.ui.sfx("sting");
-    G.replies("xu", ["xu3"]);
-    G.ping("app:cctv");
+    G.replies("xu", ["xu3", "xu3b"]);
   };
   S.c1_end = () => { if (!G.st.f.c1_done) { G.st.f.c1_done = true; G.finishChapter(); } };
 
@@ -2219,24 +2239,28 @@ window.NIGHT = {
 <script>
 /* =========================================================
    第二章 · 窗 —— 苏棠，01:48–02:12，2F 西侧客房
-   她看见了什么，以及她怎么回答隔壁的那条消息。
+   房间里能看的东西随你翻；没有提示告诉你下一步在哪。
    ========================================================= */
 (function () {
   const G = window.Game;
-  const HOT = {
-    window: { id: "window", label: "窗", x: 640, y: 90, w: 260, h: 250 },
+  const H = {
     door: { id: "door", label: "房门", x: 60, y: 150, w: 150, h: 280 },
-    phone: { id: "phone", label: "手机", x: 720, y: 400, w: 110, h: 110 },
+    floor: { id: "floor", label: "门口地上", x: 70, y: 432, w: 150, h: 40 },
+    bath: { id: "bath", label: "浴室", x: 250, y: 170, w: 120, h: 260 },
+    wall: { id: "wall", label: "墙（隔壁是以宁）", x: 420, y: 140, w: 180, h: 130 },
+    window: { id: "window", label: "窗", x: 640, y: 90, w: 260, h: 250 },
+    phone: { id: "phone", label: "床头柜", x: 720, y: 400, w: 110, h: 110 },
+    bag: { id: "bag", label: "行李箱", x: 850, y: 455, w: 100, h: 85 },
     bed: { id: "bed", label: "床", x: 380, y: 430, w: 260, h: 130 }
   };
   const C = {
     no: 2, title: "窗", who: "苏棠", role: "住客 · 2F 西侧客房", start: "01:48", mode: "room",
-    intro: "同一夜，同一栋房子。\n苏棠没有参加后半场，早早回了二楼西侧的房间。\n她的窗户正对着通往泳池的外楼梯。",
+    intro: "同一夜，同一栋房子。\n苏棠没参加后半场，早早回了二楼西侧的房间。\n停电了。她的窗户正对着通往泳池的外楼梯。",
     phoneOwner: "苏棠的手机",
     phoneApps: [{ id: "msg", name: "消息", glyph: "✉" }, { id: "camera", name: "相机", glyph: "◉" }, { id: "album", name: "相册", glyph: "▦" }],
     items: {},
     scenes: {
-      room: { name: "2F 西侧客房", svg: (s) => Room.svgRoom({ stairs: true, phoneGlow: s.ping === "hot:phone" }), hots: [HOT.window, HOT.door, HOT.phone, HOT.bed] }
+      room: { name: "2F 西侧客房 · 停电", dark: () => true, svg: (s) => Room.svgRoom({ dark: true, stairs: true, bath: true, painting: true, bag: true, note: !s.f.c2_note, phoneGlow: Object.values(s.chats).some((x) => x.unread) }), hots: [H.door, H.floor, H.bath, H.wall, H.window, H.phone, H.bag, H.bed] }
     },
     contacts: [
       { id: "zhou", name: "周屹", av: "周" },
@@ -2249,48 +2273,61 @@ window.NIGHT = {
         { from: "them", t: "22:41", text: "照片怎么撤回了" },
         { from: "me", t: "22:43", text: "发错了" },
         { from: "them", t: "22:50", text: "以前的事 我想跟你说清楚" },
-        { from: "them", t: "01:48", text: "睡了吗 下来一下 有话跟你说", fresh: true }
+        { from: "them", t: "01:48", text: "睡了吗 下来一下 有话跟你说" }
       ],
       xiaolu: [
         { from: "them", t: "21:10", text: "到岛上了没" },
         { from: "me", t: "21:30", text: "到了 别墅好夸张" },
         { from: "them", t: "21:31", text: "他老婆也在吧" },
-        { from: "them", t: "21:31", text: "离他远点。别犯傻" },
-        { from: "me", t: "21:40", text: "知道啦" }
+        { from: "them", t: "21:31", text: "离他远点。别犯傻" }
       ],
       fang: [
         { from: "them", t: "22:05", text: "棠棠 创可贴要吗 你脚后跟磨破了" },
-        { from: "me", t: "22:06", text: "要！谢谢以宁" },
-        { from: "them", t: "22:09", text: "放你门口了" }
+        { from: "me", t: "22:06", text: "要！谢谢以宁" }
       ],
       grp: [
         { from: "周屹", t: "21:52", text: "兄弟们 十年了 今晚不醉不归" },
         { from: "许蔓", t: "21:55", text: "大家少喝点，明天还要坐船回去。" },
-        { from: "周屹", t: "00:35", text: "泳池那边视野绝了 有人下来喝一杯吗" }
+        { from: "周屹", t: "00:35", text: "泳池那边视野绝了 有人下来喝一杯吗" },
+        { from: "陆阳", t: "01:30", text: "停电了？？" }
       ]
     },
     init() {
       G.st.chats.zhou.unread = 1;
-      G.replies("zhou", ["z_no", "z_ign"]);
+      G.replies("zhou", ["z_no", "z_what", "z_ign"]);
+      G.replies("xiaolu", ["l_zhou", "l_rain"]);
       G.st.scene = "room";
-      G.narr("一点四十八分。雨声大得像有人一直在敲窗。\n床头的手机亮了一下。");
-      G.ping("hot:phone");
+      if (G.ui.sfx) G.ui.sfx("vibrate");
+      G.narr("一点四十八分。停电了，屋里只有窗外一点灰光。\n床头柜上，手机震了一下。");
     },
 
     hot(id) {
       const f = G.st.f;
+      // 没拍照也能往下走：水声之后在屋里多待一会儿，隔壁的门也会响
+      if (f.c2_noise && !f.c2_doorq) { f.c2_after = (f.c2_after || 0) + 1; if (f.c2_after >= 5) { f.c2_doorq = true; G.later(4, "c2_door"); } }
       if (id === "window") {
-        if (!f.c2_noise) return G.narr("雨很大。窗外正对着通往泳池的外楼梯，只看得到扶手的一点反光。");
-        if (!G.st.photos.includes("night")) { f.c2_look = true; G.ping("hot:phone"); return G.narr("她拉开一点窗帘。外面黑得什么都看不清。\n……用手机拍一下？"); }
+        if (!f.c2_noise) return G.narr("雨很大。窗外是通往泳池的外楼梯，只看得到扶手的一点反光。\n楼下一片黑，只有很远的地方亮着一小块手机屏幕。");
+        if (!G.st.photos.includes("night")) return G.narr("她把脸贴近玻璃。外面黑得什么都看不清。\n刚才那一声，到底是什么？");
         return G.narr("楼梯上什么都没有。只有雨。");
       }
+      if (id === "floor") {
+        if (!f.c2_note) { f.c2_note = true; return G.narr("门缝底下塞进来一张便签，压着两片创可贴。\n「棠棠 记得贴。——宁」\n字往左边歪，像是左手写的。"); }
+        return G.narr("便签还在她手里。「棠棠 记得贴。——宁」");
+      }
+      if (id === "wall") {
+        if (f.c2_door) return G.narr("隔壁有水声。\n有人在冲洗什么东西，冲了很久。");
+        return G.narr("她贴着墙听了一会儿。\n隔壁很安静。安静得像没有人。");
+      }
+      if (id === "bag") return G.narr("行李箱夹层里有一张旧照片：大三，她和周屹在学校湖边。\n那半年，没有别人知道。");
+      if (id === "bath") return G.narr("浴室里很黑。排风扇停了，镜子上起了一层雾。");
       if (id === "door") {
-        if (f.c2_knock && !f.c2_knock_heard) { f.c2_knock_heard = true; f.c2_ready = true; G.ping("hot:bed"); return G.narr("她没有出声，也没有动。\n过了很久，脚步声往走廊另一头去了。"); }
-        if (f.c2_door && !f.c2_listen) { f.c2_listen = true; G.later(4, "c2_fangmsg"); return G.narr("她把耳朵贴在门上。\n走廊里很安静，只有滴水的声音。一下，一下。"); }
-        return G.narr("门锁着。隔壁是以宁的房间。");
+        if (f.c2_knock && !f.c2_knock_heard) { f.c2_knock_heard = true; f.c2_ready = true; return G.narr("她没有出声，也没有动。\n过了很久，脚步声往走廊另一头去了。"); }
+        if (f.c2_door && !f.c2_listen) { f.c2_listen = true; G.later(4, "c2_fangmsg"); return G.narr("她把耳朵贴在门上。\n走廊里有滴水的声音。一下，一下。从隔壁门口一直滴到这里。"); }
+        return G.narr("门锁着。走廊里没有声音。");
       }
       if (id === "bed") {
         if (f.c2_ready) { G.narr("她把手机塞到枕头底下，把被子拉过头顶。"); G.later(3, "c2_end"); return; }
+        if (f.c2_fang_asked) return G.narr("她躺不下去。以宁的消息还在手机上。");
         return G.narr("睡不着。");
       }
     },
@@ -2298,84 +2335,91 @@ window.NIGHT = {
       const s = G.st, f = s.f;
       if (f.exposing) return;
       if (G.ui.sfx) G.ui.sfx("shutter");
-      if ((f.cam_mode || "photo") === "photo") { if (!s.photos.includes("dark")) s.photos.push("dark"); G.narr("太暗了。拍出来一片漆黑。"); return; }
+      if ((f.cam_mode || "photo") === "photo") { if (!s.photos.includes("dark")) s.photos.push("dark"); return G.narr("拍出来一片漆黑。"); }
       f.exposing = true;
       G.later(3, "c2_shot");
     },
-    onApp(app) { if (app === "album") G.unping("p:album"); },
     albumHtml(s, p) {
       if (p.ph) {
         const ph = p.ph;
         return '<div class="ph-view"><canvas data-photo="' + ph + '"' + (p.zoom ? ' data-zoom="1"' : "") + ' width="300" height="400"></canvas>' +
-          (ph === "night" ? '<button class="qr" data-zoom="1">' + (p.zoom ? "缩小" : "放大") + "</button>" : '<p class="mute">什么都没拍到。</p>') + "</div>";
+          (ph === "night" ? '<button class="qr" data-zoom="1">' + (p.zoom ? "缩小" : "放大") + "</button>" : "") + "</div>";
       }
       const list = s.photos.slice().reverse();
-      return '<div class="ph-album"><p class="mute">最近项目</p><div class="grid">' + (list.length ? list.map((id) => '<button class="thumb" data-ph="' + id + '"><canvas data-photo="' + id + '" width="90" height="120"></canvas></button>').join("") : "") +
+      return '<div class="ph-album"><p class="mute">最近项目</p><div class="grid">' + list.map((id) => '<button class="thumb" data-ph="' + id + '"><canvas data-photo="' + id + '" width="90" height="120"></canvas></button>').join("") +
         '<button class="thumb txt">傍晚的海</button><button class="thumb txt">牌桌</button></div></div>';
     },
-    viewPhoto(id) { if (id === "night" && !G.st.f.c2_doorq) { G.st.f.c2_doorq = true; G.later(12, "c2_door"); } },
+    viewPhoto(id) { if (id === "night" && !G.st.f.c2_doorq) { G.st.f.c2_doorq = true; G.later(14, "c2_door"); } },
     zoomPhoto(id) {
       const f = G.st.f;
       if (id !== "night" || f.c2_face) return;
       f.c2_face = true;
       if (G.ui.sfx) G.ui.sfx("sting");
-      G.narr("那个人停在外楼梯上。\n帽子底下，脸是朝上的——朝着她的窗户。");
-      G.replies("xiaolu", ["l_tell"]);
+      G.narr("帽子底下，那张脸是朝上的。\n朝着她的窗户。");
     },
+    // 意图选项：按钮上只写“想怎么做”，具体说了什么、对方怎么回，选了才知道
     R: {
-      z_no: { text: "不去。你喝多了。", fn() { G.later(4, "c2_noise"); } },
-      z_ign: { label: "（不回复）", fn() { G.later(4, "c2_noise"); } },
-      l_tell: { text: "楼下好像有人吵架……还有很大的水声", fn() { G.replies("xiaolu", ["l_photo", "l_nvm"]); } },
-      l_photo: { label: "[发送照片]", fn() { G.msg("xiaolu", "me", "", { photo: "night" }); G.replies("xiaolu", ["l_nvm"]); } },
-      l_nvm: { text: "算了 可能是我听错了" },
-      f_a: { text: "嗯，刚才楼下好吵，我还拍了张照片", fn() { G.set("su_told", "photo"); G.typing("fang", 5, "c2_fa"); } },
-      f_b: { text: "刚醒。怎么了？", fn() { G.set("su_told", "awake"); G.typing("fang", 4, "c2_fb"); } },
-      f_c: { label: "（不回复，把手机扣在床上）", fn() { G.set("su_told", "none"); Phone.close(); G.narr("她把手机扣在床上。"); G.later(5, "c2_fc"); } },
-      f_a2: { text: "看不清，好像有个人在楼梯上", fn() { G.set("su_told", "person"); G.typing("fang", 4, "c2_fa2"); } },
-      f_a3: { text: "没什么，太黑了", fn() { G.typing("fang", 4, "c2_fa2"); } }
+      z_no: { label: "拒绝他", text: "不去。你喝多了。", fn() { G.later(5, "c2_noise"); } },
+      z_what: { label: "问他什么事", text: "什么事？明天再说。", fn() { G.typing("zhou", 3, "c2_z1"); } },
+      z_ign: { label: "不回他", fn() { G.later(5, "c2_noise"); } },
+      l_zhou: { label: "告诉小鹿他又找你了", text: "他又给我发消息了", fn() { G.typing("xiaolu", 3, "c2_l1"); } },
+      l_rain: { label: "跟小鹿说睡不着", text: "停电了 雨好大 睡不着", fn() { G.typing("xiaolu", 3, "c2_l2"); } },
+      l_tell: { label: "跟小鹿说楼下的声音", text: "楼下好像有人吵架……还有很大一声水响", fn() { G.replies("xiaolu", G.st.photos.includes("night") ? ["l_photo", "l_nvm"] : ["l_nvm"]); } },
+      l_photo: { label: "把照片发给她", fn() { G.msg("xiaolu", "me", "", { photo: "night" }); G.replies("xiaolu", ["l_nvm"]); } },
+      l_nvm: { label: "算了", text: "算了 可能是我听错了" },
+      f_a: { label: "说实话", get text() { return G.st.photos.includes("night") ? "没睡。刚才楼下好吵，我还拍了张照片" : "没睡。刚才楼下好吵，你听到了吗？"; },
+        fn() { if (G.st.photos.includes("night")) { G.set("su_told", "photo"); G.typing("fang", 5, "c2_fa"); } else { G.set("su_told", "awake"); G.typing("fang", 5, "c2_fh"); } } },
+      f_b: { label: "说自己刚醒", text: "刚醒。怎么了？", fn() { G.set("su_told", "awake"); G.typing("fang", 4, "c2_fb"); } },
+      f_c: { label: "不回", fn() { G.set("su_told", "none"); Phone.close(); G.narr("她把手机扣在床上。"); G.later(5, "c2_fc"); } },
+      f_a2: { label: "说看到了一个人", text: "看不清，好像有个人在楼梯上", fn() { G.set("su_told", "person"); G.typing("fang", 4, "c2_fa2"); } },
+      f_a3: { label: "说什么都没拍到", text: "没什么，太黑了", fn() { G.typing("fang", 4, "c2_fa2"); } }
     }
   };
 
   const S = G.S;
+  S.c2_z1 = () => { G.msg("zhou", "them", "就现在 我在泳池"); G.typing("zhou", 4, "c2_z2"); };
+  S.c2_z2 = () => { G.msg("zhou", "them", "等下 有人来了"); G.later(5, "c2_noise"); };
+  S.c2_l1 = () => { G.msg("xiaolu", "them", "别理他！！睡觉！"); };
+  S.c2_l2 = () => { G.msg("xiaolu", "them", "戴耳塞 数羊 别看手机"); };
   S.c2_noise = () => {
+    if (G.st.f.c2_noise) return;
     G.at("01:55"); G.st.f.c2_noise = true;
     if (G.ui.sfx) G.ui.sfx("splash");
     if (G.ui.fx) G.ui.fx("shake");
+    G.replies("xiaolu", ["l_tell"]);
     Phone.close();
     G.narr("楼下传来一声闷响，像是很重的东西掉进了水里。\n然后是很短的一声叫喊，被雨盖住了。");
-    G.ping("hot:window");
   };
   S.c2_shot = () => {
     const s = G.st, f = s.f;
     f.exposing = false;
-    if (f.c2_noise && !s.photos.includes("night")) { G.at("01:57"); s.photos.push("night"); G.narr("夜景模式曝光了三秒。照片存进了相册。"); G.ping("p:album"); }
-    else G.narr(f.c2_noise ? "又拍了一张。楼梯上已经什么都没有了。" : "窗外只有雨。");
+    if (f.c2_noise && !s.photos.includes("night")) { G.at("01:57"); s.photos.push("night"); }
   };
   S.c2_door = () => {
     if (G.st.f.c2_door) return;
     G.at("02:03"); G.st.f.c2_door = true;
     if (G.ui.sfx) G.ui.sfx("door");
     Phone.close();
-    G.narr("走廊里，隔壁的门轻轻关上了。\n隔壁住的是以宁。");
-    G.ping("hot:door");
+    G.narr("走廊里，隔壁的门轻轻关上了。");
   };
   S.c2_fangmsg = () => {
+    if (G.st.f.c2_fang_asked) return;
+    G.st.f.c2_fang_asked = true;
     G.at("02:05");
     G.msg("fang", "them", "棠棠，你还没睡吧？我看到你窗户那儿有亮光。");
     G.replies("fang", ["f_a", "f_b", "f_c"]);
-    G.ping("hot:phone");
   };
+  S.c2_fh = () => { G.msg("fang", "them", "没有啊。我刚洗完澡。"); G.msg("fang", "them", "早点睡。"); G.st.f.c2_ready = true; };
   S.c2_fa = () => { G.msg("fang", "them", "拍到什么了？"); G.replies("fang", ["f_a2", "f_a3"]); };
-  S.c2_fa2 = () => { G.msg("fang", "them", "大概是程野吧。早点睡。"); G.later(7, "c2_knock"); };
+  S.c2_fa2 = () => { G.msg("fang", "them", "大概是程野吧。早点睡。"); G.later(8, "c2_knock"); };
   S.c2_knock = () => {
     G.at("02:08"); G.st.f.c2_knock = true;
     if (G.ui.sfx) G.ui.sfx("knock3");
     Phone.close();
     G.narr("有人在敲她的门。\n很轻。三下。");
-    G.ping("hot:door");
   };
-  S.c2_fb = () => { G.msg("fang", "them", "没事，雨太大了，怕你害怕。早点睡。"); G.st.f.c2_ready = true; G.ping("hot:bed"); };
-  S.c2_fc = () => { G.msg("fang", "them", "棠棠？"); G.narr("床上的手机又震了一下。她没有翻过来看。"); G.st.f.c2_ready = true; G.ping("hot:bed"); };
+  S.c2_fb = () => { G.msg("fang", "them", "没事，雨太大了，怕你害怕。早点睡。"); G.st.f.c2_ready = true; };
+  S.c2_fc = () => { G.msg("fang", "them", "棠棠？"); G.narr("床上的手机又震了一下。她没有翻过来看。"); G.st.f.c2_ready = true; };
   S.c2_end = () => { if (G.st.f.c2_done) return; G.st.f.c2_done = true; G.keepCarry({ su_told: G.st.f.su_told || "none" }); G.finishChapter(); };
 
   G.CH[2] = C;
@@ -2394,7 +2438,9 @@ window.NIGHT = {
     window: { id: "window", label: "露台窗", x: 640, y: 90, w: 260, h: 250 },
     door: { id: "door", label: "房门", x: 60, y: 150, w: 150, h: 280 },
     bath: { id: "bath", label: "浴室", x: 250, y: 170, w: 120, h: 260 },
-    bag: { id: "bag", label: "行李箱", x: 560, y: 370, w: 70, h: 60 },
+    bag: { id: "bag", label: "包", x: 850, y: 455, w: 100, h: 85 },
+    wardrobe: { id: "wardrobe", label: "衣柜", x: 420, y: 130, w: 180, h: 300 },
+    bed: { id: "bed", label: "床", x: 380, y: 432, w: 260, h: 128 },
     down: { id: "down", label: "往下走", x: 380, y: 300, w: 260, h: 200 },
     zhou: { id: "zhou", label: "周屹", x: 560, y: 250, w: 120, h: 200 },
     table: { id: "table", label: "小桌", x: 760, y: 380, w: 110, h: 70 }
@@ -2418,11 +2464,12 @@ window.NIGHT = {
     phoneOwner: "方以宁的手机",
     phoneApps: [{ id: "msg", name: "消息", glyph: "✉" }, { id: "album", name: "相册", glyph: "▦" }, { id: "memo", name: "备忘录", glyph: "✎" }, { id: "rec", name: "录音", glyph: "●" }],
     items: {
-      towel: { name: "毛巾", desc: "一条叠好的白毛巾。（选中后，再点房间里的地方来使用）" }
+      towel: { name: "毛巾", desc: "一条叠好的白毛巾。（选中物品后，再点房间里的地方，就是“用在那里”）" },
+      wallet: { name: "钱包", desc: "钱包里夹着一张小照片：安安，脸上全是奶油。\n背面是她的字：2016.6.14　十七岁。" }
     },
     memo: "到岛上以后\n\n1. 找机会单独问他。\n2. 录下来。让妈听到他亲口说。\n3. 不要哭。",
     scenes: {
-      room: { name: "2F 西侧客房", dark: (s) => s.f.c3_w >= 4, svg: (s) => Room.svgRoom({ stairs: true, bath: true, bag: true, dark: s.f.c3_w >= 4, poolGlow: (s.f.c3_w || 0) < 4, phoneGlow: s.ping === "hot:phone" }), hots: [H.phone, H.window, H.door, H.bath, H.bag] },
+      room: { name: "2F 西侧客房", dark: (s) => s.f.c3_w >= 4, svg: (s) => Room.svgRoom({ stairs: true, bath: true, bag: true, wardrobe: true, shirt: true, dark: s.f.c3_w >= 4, poolGlow: (s.f.c3_w || 0) < 4, phoneGlow: Object.values(s.chats).some((x) => x.unread) }), hots: [H.door, H.bath, H.wardrobe, H.window, H.phone, H.bag, H.bed] },
       stairs: { name: "外楼梯", dark: () => true, svg: () => stairsSvg(), hots: [H.down] },
       pool: { name: "泳池平台", dark: () => true, svg: () => poolSvg(), hots: [H.zhou, H.table] }
     },
@@ -2468,34 +2515,41 @@ window.NIGHT = {
     init() {
       const s = G.st;
       s.chats.mom.unread = 1;
-      G.replies("mom", ["m1"]);
+      G.replies("mom", ["m1", "m2"]);
+      G.replies("villa", ["v_ask", "v_pool"]);
       s.scene = "room"; s.f.c3_w = 0;
       G.narr("零点三十分。派对散了。\n她坐在床边，没有开灯。");
-      G.ping("hot:phone");
     },
     onRead(c) { if (c === "lu" && !G.has("msg_lu")) G.addEv("msg_lu"); },
 
     hot(id) {
       const s = G.st, f = s.f;
       if (id === "window") return look();
-      if (id === "bag") { f.c3_nocard = true; return G.narr("她把包翻了一遍。房卡不在。\n大概落在楼下牌桌上了。"); }
+      if (id === "bag") {
+        f.c3_nocard = true;
+        if (!G.has("wallet") && !f.c3_wallet) { f.c3_wallet = true; G.give("wallet"); return G.narr("包里：钱包、充电线、一盒创可贴。\n房卡不在。大概落在楼下牌桌上了。"); }
+        return G.narr("包里只剩充电线和一盒创可贴。房卡不在。");
+      }
       if (id === "bath") {
-        if (!f.c3_towel_got) { f.c3_towel_got = true; G.give("towel"); return G.narr("浴室。她从毛巾架上拿了一条毛巾。"); }
-        if (f.c3_go && !f.c3_robe) { f.c3_robe = true; return G.narr("外面在下雨。\n她换上了别墅的白浴袍，把帽子拉起来。"); }
+        if (!f.c3_towel_got) { f.c3_towel_got = true; G.give("towel"); return G.narr("浴室。毛巾架上挂着两条毛巾，她拿了一条。"); }
         return G.narr("镜子里的人看起来很平静。");
       }
+      if (id === "wardrobe") {
+        if (f.c3_robe) return G.narr("衣柜里空了一个衣架。");
+        if (f.c3_go) { f.c3_robe = true; return G.narr("外面在下雨。\n她换上别墅的白浴袍，把帽子拉起来。"); }
+        return G.narr("衣柜里挂着别墅的白浴袍，带帽子。");
+      }
+      if (id === "bed") return G.narr("床上摊着一件叠好的长袖衬衫。\n她这次带了两套换洗的衣服。");
       if (id === "door") {
-        if (!f.c3_go) return G.narr("现在不是时候。");
+        if (!f.c3_go) return G.narr("她的手放在门把手上，又放下了。\n楼下还有人。");
         if (!f.c3_jam) return G.narr("门一关就会自动锁上。" + (f.c3_nocard ? "她没有房卡。" : "房卡呢？"));
-        if (!f.c3_robe) { G.ping("hot:bath"); return G.narr("外面在下大雨。"); }
+        if (!f.c3_robe) return G.narr("外面在下大雨。她身上只有一件薄睡衣。");
         G.at("01:45"); s.scene = "stairs"; s.phone = null;
-        G.ping("hot:down");
         return G.narr("露台门很沉。外楼梯又湿又滑。\n她左手攥着手机，屏幕朝里，贴着身体。");
       }
       if (id === "down") {
-        if (!f.rec) { G.ping("hot:phone"); return G.narr("她在楼梯中间停下来。\n……要先把录音打开。"); }
+        if (!f.rec) return G.narr("她在楼梯中间停下来，摸了摸手机。\n备忘录上的第二条。");
         G.at("01:49"); s.scene = "pool";
-        G.ping("hot:zhou");
         return G.narr("泳池边只剩一盏应急灯。周屹靠在躺椅上，看见她，愣了一下：\n「以宁？这么晚……」");
       }
       if (id === "table") return G.narr("小桌上放着他的酒杯，和一部扣着的手机。\n手机屏幕一亮一亮的。");
@@ -2552,7 +2606,7 @@ window.NIGHT = {
       const esc = OS.esc, f = s.f;
       if (p.ph) { const d = PHOTOS[p.ph]; return '<div class="ph-view"><div class="ph-card"><b>' + esc(d[0]) + "</b><p>" + esc(d[1]).replace(/\n/g, "<br>") + "</p></div></div>"; }
       if (p.al === "anan") {
-        if (!f.c3_album) return '<form class="ph-lock"><p>相册「安安」已上锁</p><p class="mute">输入 4 位数字密码</p><input inputmode="numeric" maxlength="4" autocomplete="off" value="">' + (f.c3_wrong ? '<p class="err">密码不对。</p>' : "") + '<button class="qr" type="submit">打开</button></form>';
+        if (!f.c3_album) return '<form class="ph-lock"><p>相册「安安」已上锁</p><p class="mute">密码提示：他的生日（4 位数字）</p><input inputmode="numeric" maxlength="4" autocomplete="off" value="">' + (f.c3_wrong ? '<p class="err">密码不对。</p>' : "") + '<button class="qr" type="submit">打开</button></form>';
         return '<div class="ph-album"><p class="mute">安安</p><div class="grid">' + ["ph_boat", "ph_news", "ph_cake"].map((id) => '<button class="thumb txt" data-ph="' + id + '">' + esc(PHOTOS[id][0]) + "</button>").join("") + "</div></div>";
       }
       return '<div class="ph-album"><button class="alb" data-al="recent">最近项目 · 1</button><button class="alb" data-al="anan">🔒 安安 · 3</button>' +
@@ -2564,13 +2618,13 @@ window.NIGHT = {
       else { f.c3_wrong = true; if (G.ui.sfx) G.ui.sfx("error"); }
     },
     viewPhoto(id) { if (EV3[id] && !G.has(id)) G.addEv(id); },
-    record() { const f = G.st.f; if (f.rec) return; f.rec = G.now(); if (G.ui.sfx) G.ui.sfx("click"); if (G.st.scene === "stairs") G.ping("hot:down"); },
-    onApp(app) { if (app === "msg" && G.st.ping === "p:msg") G.unping("p:msg"); },
+    record() { const f = G.st.f; if (f.rec) return; f.rec = G.now(); if (G.ui.sfx) G.ui.sfx("click"); },
 
     R: {
-      m1: { text: "不冷。妈你早点睡。" },
-      v_ask: { text: "您好，打扰了。晚上房门关上会自动锁吗？我怕出去透气把自己锁在外面。", fn() { G.typing("villa", 4, "c3_villa"); } },
-      v_thx: { text: "明白了，谢谢您……这么晚还在值班。", fn() { G.st.f.c3_asked = true; G.at("01:13"); } }
+      m1: { label: "让她放心", text: "不冷。妈你早点睡。" },
+      m2: { label: "告诉她你要做一件事", text: "妈，等我回去，跟你说安安的事。" },
+      v_ask: { keep: true, label: "问房门会不会自动锁", text: "您好，打扰了。晚上房门关上会自动锁吗？我怕出去透气把自己锁在外面。", fn() { G.typing("villa", 4, "c3_villa"); } },
+      v_pool: { keep: true, label: "问泳池的灯开到几点", text: "请问泳池那边的灯会开整晚吗？", fn() { G.typing("villa", 4, "c3_villa2"); } }
     }
   };
 
@@ -2580,11 +2634,10 @@ window.NIGHT = {
     if (!f.c3_album) return G.narr("泳池边亮着灯。周屹一个人在躺椅上喝酒，背对着楼。\n她看了很久。");
     const w = f.c3_w || 0;
     if (w === 0) { f.c3_w = 1; G.at("00:52"); return G.narr("他还在下面，一个人。\n楼下大厅还有人在说话。现在下去，会被看见。"); }
-    if (w === 1) { f.c3_w = 2; G.at("01:10"); G.replies("villa", ["v_ask"]); G.ping("hot:phone"); return G.narr("大厅的声音停了，大家都回房了。\n她想到房门：一关上就会自动锁。"); }
-    if (w === 2 && !f.c3_asked) return G.narr("她还没想好怎么出去。");
+    if (w === 1) { f.c3_w = 2; G.at("01:10"); return G.narr("大厅的声音停了，大家都回房了。\n泳池边只剩他。"); }
     if (w === 2) { f.c3_w = 3; G.at("01:20"); return G.narr("程野从外楼梯下去了。两个人在吵，声音被雨盖住一半。"); }
     if (w === 3) { f.c3_w = 4; G.at("01:30"); if (G.ui.fx) G.ui.fx("blackout"); if (G.ui.sfx) G.ui.sfx("buzz"); return G.narr("灯全灭了。整栋楼黑了下来。\n楼下只剩一点手机屏幕的光。"); }
-    if (w === 4) { f.c3_w = 5; f.c3_go = true; G.at("01:41"); G.ping("hot:door"); return G.narr("程野上楼了。\n下面只剩他一个人。"); }
+    if (w === 4) { f.c3_w = 5; f.c3_go = true; G.at("01:41"); return G.narr("程野上楼了。\n下面只剩他一个人。"); }
     return G.narr("他还在下面。");
   }
 
@@ -2608,7 +2661,16 @@ window.NIGHT = {
   }
 
   const S = G.S;
-  S.c3_villa = () => { G.msg("villa", "them", "会自动锁，室内随时可以直接打开。出门请带上房卡。"); G.replies("villa", ["v_thx"]); };
+  // 第一章里你怎么回答的她，她在这里就收到什么
+  S.c3_villa = () => {
+    const a = G.carry().c1_door || "yes";
+    const T = { yes: ["会自动锁，室内随时可以直接打开。出门请带上房卡。", "明白了，谢谢您……这么晚还在值班。"],
+      warn: ["会自动锁。台风天，建议您今晚不要离开房间。", "……好的。谢谢。"],
+      where: ["会自动锁。您是要出去吗？外面风雨很大。", "就去露台透透气。谢谢您……这么晚还在值班。"] }[a];
+    G.msg("villa", "them", T[0]); G.later(3, "c3_villa_me", T[1]);
+  };
+  S.c3_villa_me = (t) => { G.msg("villa", "me", t); };
+  S.c3_villa2 = () => { G.msg("villa", "them", "会的，整晚开着。不过今晚台风，请尽量不要去泳池。"); };
   S.c3_b = (n) => {
     const f = G.st.f;
     const seq = [
@@ -2669,7 +2731,9 @@ window.NIGHT = {
     X_quit: ["证言", "许蔓：周屹戒烟两年，02:20 那条消息不是他发的"],
     X_nophone: ["现场", "泳池小桌上没有周屹的手机"],
     X_photo: ["照片", "苏棠 01:57 拍到：外楼梯上一个穿白浴袍的人，左手有一点亮光"],
-    X_phone: ["物证", "周屹的手机藏在一楼洗手间的毛巾柜里"],
+    X_phone: ["物证", "周屹的手机藏在一楼洗手间的毛巾柜里；手机里有方以宁下午发来的「今晚想单独跟你聊聊，关于安安」"],
+    X_cig: ["现场", "主卧床头柜上周屹的烟还是封着的，没拆过"],
+    X_thread: ["现场", "外楼梯扶手上挂着一根白色浴袍线头"],
     X_robe: ["物证", "二楼洗衣篮底下一件湿透的白浴袍，左袖口有血"],
     X_robe_w: ["物证", "二楼洗衣机在洗一件白浴袍（已被冲掉）"],
     X_towel: ["现场", "方以宁房门的门舌上卡着白色毛巾纤维"],
@@ -2751,13 +2815,11 @@ window.NIGHT = {
       if (h("T_su") && !h("X_photo")) L.push(["photo", "把你昨晚拍的那张照片发给我"]);
       return L;
     }
-    L.push(["pool", "去泳池小桌那边看看"]);
-    if (h("P_hall")) L.push(["wc1", "搜一下一楼洗手间"]);
-    if (h("P_hall") || h("X_photo") || h("X_scratch")) L.push(["laundry", "去二楼洗衣房看看"]);
-    if (h("E_door")) L.push(["fangdoor", "看看方以宁房门的门锁"]);
-    return L;
+    // 能去的地方一直都在，去哪儿由你判断；去错了只会白白花掉时间
+    return L.concat(SPOTS);
   }
 
+  const SPOTS = [["pool", "去泳池小桌那边看看"], ["stairs", "去外楼梯看看"], ["wc1", "搜一下一楼洗手间"], ["kitchen", "去厨房看看"], ["sofa", "看看大厅沙发"], ["master", "去主卧看看"], ["laundry", "去二楼洗衣房看看"], ["fangdoor", "看看方以宁的房门"]];
   const C = {
     no: 4, title: "天亮前", who: "何予", role: "海风私宅管理 · 夜间值班 · 曼谷", start: "03:15", police: "06:00", mode: "desk",
     intro: "急救无效。周屹死在了泳池里。\n警方因山路塌方，预计 06:00 前后到达。在那之前，别墅里只有五个人，和你。\n你是唯一能看到所有记录的人。",
@@ -2798,7 +2860,6 @@ window.NIGHT = {
       if (["photo", "person"].includes(st.f.su_told)) st.f.fang_knows_su = true;
       st.f.acts = 0;
       st.chats.fang.unread = 1;
-      G.ping("app:chat");
     },
     camStage() { return 4; },
     ev: (id) => EV[id],
@@ -2834,7 +2895,7 @@ window.NIGHT = {
       if (p === "fang") {
         G.st.alarm += 1;
         if (pl === "laundry") f.robe_washed = true;
-        const t = { pool: "小桌上就一个倒了的酒杯。", wc1: "洗手间我看过了，什么都没有。", laundry: "洗衣房没什么，就几条毛巾。", fangdoor: "我的门好好的啊。" }[pl];
+        const t = { pool: "小桌上就一个倒了的酒杯。", wc1: "洗手间我看过了，什么都没有。", laundry: "洗衣房没什么，就几条毛巾。", fangdoor: "我的门好好的啊。", stairs: "楼梯很滑，什么都没有。", kitchen: "厨房里什么都没有。", sofa: "沙发上只有陆阳的外套。", master: "主卧……我不太方便进去。" }[pl];
         say(p, ["好，我去看看。", "（过了一会儿）", t]);
         return;
       }
@@ -2843,7 +2904,11 @@ window.NIGHT = {
         pool: [["小桌上只有一个倒下的酒杯。", "他的手机不在。"], "X_nophone"],
         wc1: [["毛巾柜最里面，压在毛巾底下……", "是周屹的手机。没有锁屏，最后一条发出去的消息是 02:20。"], "X_phone"],
         laundry: f.robe_washed ? [["洗衣机在转，还剩 38 分钟。", "玻璃门里能看到一件白浴袍。"], "X_robe_w"] : [["洗衣篮最底下压着一件湿透的白浴袍。", "左边袖口有淡红色的印子。"], "X_robe"],
-        fangdoor: [["门舌那里卡着几根白色的毛巾纤维。"], "X_towel"]
+        fangdoor: [["门舌那里卡着几根白色的毛巾纤维。"], "X_towel"],
+        stairs: [["台阶很滑。", "扶手的一个螺丝上挂着一根白色的线头，像是浴袍上的。"], "X_thread"],
+        kitchen: [["厨房很乱，冰箱空了。", "没什么特别的。"], null],
+        sofa: [["沙发缝里有陆阳的手机，还有半瓶酒。", "没别的了。"], null],
+        master: [["床没人睡过。", "他的烟在床头柜上——还是封着的，没拆。"], "X_cig"]
       }[pl];
       say(p, [go, "（过了一会儿）"].concat(res[0]), { ev: res[1] });
     },
@@ -2923,7 +2988,6 @@ window.NIGHT = {
     G.msg("su", "them", "我要开门吗？");
     G.replies("su", ["k_dont", "k_open"]);
     if (G.ui.sfx) G.ui.sfx("knock3");
-    G.ping("app:chat");
     f.knock_at = f.acts;
   };
   S.c4_attack = () => {
@@ -2934,7 +2998,6 @@ window.NIGHT = {
     G.st.extra.push({ kind: "lock", occur: G.now(), recv: G.now(), room: "苏棠", ev: "室内把手开门" });
     G.msg("su", "them", "她进来了");
     if (G.ui.sfx) G.ui.sfx("sting");
-    G.ping("app:chat");
   };
   S.c4_dead = () => {
     const f = G.st.f;
@@ -2948,8 +3011,8 @@ window.NIGHT = {
   S.c4_police = () => { if (!G.st.ending) G.end("accident"); };
 
   C.R = {
-    k_dont: { text: "别开门！锁好门，谁敲都别开。", fn() { const f = G.st.f; f.knock_done = true; f.su_safe = true; G.st.alarm += 1; G.typing("su", 3, "c4_k1"); } },
-    k_open: { text: "她受伤了，你开门帮帮她吧。", fn() { G.S.c4_attack(); } }
+    k_dont: { label: "让她别开门", text: "别开门！锁好门，谁敲都别开。", fn() { const f = G.st.f; f.knock_done = true; f.su_safe = true; G.st.alarm += 1; G.typing("su", 3, "c4_k1"); } },
+    k_open: { label: "让她开门帮忙", text: "她受伤了，你开门帮帮她吧。", fn() { G.S.c4_attack(); } }
   };
   S.c4_k1 = () => { G.msg("su", "them", "……她还在门外。没出声。"); G.typing("su", 6, "c4_k2"); };
   S.c4_k2 = () => { G.msg("su", "them", "她走了。"); };
@@ -3002,7 +3065,8 @@ window.NIGHT = {
       $("#snd").classList.toggle("off", !Sound.on);
     } else if (G.ui.mode === "room") {
       Room.render();
-      $("#room-phone").classList.toggle("ping", s.ping === "hot:phone" && !s.phone);
+      const un = Object.values(s.chats).some((x) => x.unread);
+      $("#room-phone").innerHTML = "手机" + (un ? '<i class="dot"></i>' : "");
     }
   }
 
