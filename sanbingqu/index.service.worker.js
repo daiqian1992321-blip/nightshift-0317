@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1796576912|5035948';
+const CACHE_VERSION = '1796577272|3641187';
 /** @type {string} */
 const CACHE_PREFIX = '三病区-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
