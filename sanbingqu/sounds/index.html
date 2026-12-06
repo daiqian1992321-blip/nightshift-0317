@@ -39,6 +39,6 @@
 <div class="r"><div class="n"><b>33. 惊吓刺音</b><small>sfx_scare · Freesound 753746</small></div><button onclick="p('sfx_scare',this)">播放</button></div>
 <div class="r"><div class="n"><b>34. 镜子碎裂</b><small>sfx_mirror_crack · Freesound 422623</small></div><button onclick="p('sfx_mirror_crack',this)">播放</button></div>
 <h2>界面</h2>
-<div class="r"><div class="n"><b>35. 按钮按下</b><small>sfx_ui · Freesound 380137</small></div><button onclick="p('sfx_ui',this)">播放</button></div>
+
 <div class="r"><div class="n"><b>36. 打开背包</b><small>sfx_bag · Freesound 380700</small></div><button onclick="p('sfx_bag',this)">播放</button></div>
 <script>let a=null,b=null;function p(f,btn){if(a){a.pause();if(b)b.textContent="播放"}if(b===btn){b=null;return}a=new Audio(f+".mp3");a.play();b=btn;btn.textContent="停止";a.onended=()=>{btn.textContent="播放";b=null}}</script></body></html>
