@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三病区 · 手机检测</title>
+<style>
+body { margin: 0; padding: 16px; background: #111; color: #eee; font: 15px/1.6 -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; }
+h1 { font-size: 18px; margin: 0 0 4px; }
+p.tip { color: #aaa; margin: 0 0 12px; font-size: 13px; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 6px 4px; border-bottom: 1px solid #333; vertical-align: top; word-break: break-all; }
+td:first-child { width: 34%; color: #bbb; }
+.ok { color: #7c7; } .bad { color: #f77; } .warn { color: #fc6; }
+#verdict { margin: 12px 0; padding: 10px; border-radius: 6px; background: #222; }
+</style>
+</head>
+<body>
+<h1>三病区 · 手机检测</h1>
+<p class="tip">请把这一页完整截图发回（内容较长可截两张）。检测不会上传任何信息。</p>
+<div id="verdict">检测中…</div>
+<table id="t"></table>
+<script>
+(async function () {
+  const rows = [];
+  const bad = [];
+  function add(name, value, level) {
+    rows.push([name, value, level || '']);
+    if (level === 'bad') bad.push(name);
+  }
+  const ua = navigator.userAgent;
+  add('浏览器标识', ua);
+  const m = ua.match(/Chrome\/(\d+)/);
+  add('内核版本', m ? 'Chromium ' + m[1] : (/(iPhone|iPad)/.test(ua) ? 'Safari/WebKit' : '未知'), m && +m[1] < 80 ? 'bad' : '');
+  const inApp = /MicroMessenger|QQ\/|MQQBrowser|UCBrowser|Quark|HuaweiBrowser|MiuiBrowser|HeyTapBrowser|VivoBrowser|baiduboxapp|XWEB|TBS/i.exec(ua);
+  add('App/国产浏览器', inApp ? inApp[0] : '否');
+  add('屏幕', screen.width + '×' + screen.height + '，窗口 ' + innerWidth + '×' + innerHeight + '，像素比 ' + devicePixelRatio);
+  add('当前方向', innerWidth > innerHeight ? '横屏' : '竖屏（游戏需要横屏）', innerWidth > innerHeight ? 'ok' : 'warn');
+  add('安全连接', window.isSecureContext ? '是' : '否', window.isSecureContext ? 'ok' : 'bad');
+  add('WebAssembly', typeof WebAssembly === 'object' ? '支持' : '不支持', typeof WebAssembly === 'object' ? 'ok' : 'bad');
+  add('解压功能 DecompressionStream', typeof DecompressionStream !== 'undefined' ? '支持' : '不支持', typeof DecompressionStream !== 'undefined' ? 'ok' : 'bad');
+  let gl2 = null;
+  try { gl2 = document.createElement('canvas').getContext('webgl2'); } catch (e) { /* ignore */ }
+  if (gl2) {
+    const dbg = gl2.getExtension('WEBGL_debug_renderer_info');
+    const gpu = dbg ? gl2.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl2.getParameter(gl2.RENDERER);
+    add('图形 WebGL2', '支持（' + gpu + '）', 'ok');
+    add('最大贴图', gl2.getParameter(gl2.MAX_TEXTURE_SIZE) + ' px');
+  } else {
+    let gl1 = null;
+    try { gl1 = document.createElement('canvas').getContext('webgl'); } catch (e) { /* ignore */ }
+    add('图形 WebGL2', '不支持' + (gl1 ? '（只有 WebGL1）' : '（WebGL 完全不可用）'), 'bad');
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  add('声音 AudioContext', AC ? '支持' : '不支持', AC ? 'ok' : 'warn');
+  add('声音 AudioWorklet', AC && 'audioWorklet' in AC.prototype ? '支持' : '不支持', AC && 'audioWorklet' in AC.prototype ? 'ok' : 'warn');
+  add('设备内存', navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '未知');
+  add('存档 IndexedDB', window.indexedDB ? '支持' : '不支持', window.indexedDB ? 'ok' : 'warn');
+  // try fetching the game files
+  for (const f of ['index.js?v=sbq2', 'index.wasm.gz', 'index.pck']) {
+    const t0 = performance.now();
+    try {
+      const r = await fetch(f, { cache: 'no-store' });
+      const buf = await r.arrayBuffer();
+      const s = ((performance.now() - t0) / 1000).toFixed(1);
+      add('下载 ' + f.split('?')[0], r.ok ? (buf.byteLength / 1048576).toFixed(1) + ' MB，用时 ' + s + ' 秒' : '失败 ' + r.status, r.ok ? 'ok' : 'bad');
+    } catch (e) {
+      add('下载 ' + f.split('?')[0], '失败：' + e.message, 'bad');
+    }
+  }
+  // try compiling the engine
+  if (typeof DecompressionStream !== 'undefined' && typeof WebAssembly === 'object') {
+    const t0 = performance.now();
+    try {
+      const r = await fetch('index.wasm.gz');
+      const body = new Blob([await r.arrayBuffer()]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const bytes = await new Response(body).arrayBuffer();
+      await WebAssembly.compile(bytes);
+      add('引擎编译', '成功，用时 ' + ((performance.now() - t0) / 1000).toFixed(1) + ' 秒', 'ok');
+    } catch (e) {
+      add('引擎编译', '失败：' + e.message, 'bad');
+    }
+  }
+  document.getElementById('t').innerHTML = rows.map(([a, b, c]) =>
+    '<tr><td>' + a + '</td><td class="' + c + '">' + String(b).replace(/</g, '&lt;') + '</td></tr>').join('');
+  document.getElementById('verdict').innerHTML = bad.length
+    ? '<span class="bad">发现问题：' + bad.join('、') + '</span>'
+    : '<span class="ok">基础条件都满足。</span>如果游戏仍打不开，请截图游戏页面卡住的样子。';
+})();
+</script>
+</body>
+</html>
