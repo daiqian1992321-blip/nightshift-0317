@@ -24,7 +24,9 @@ var fog := 0.0             # 雾值 0..1
 var fog_holding := false
 var flash_left := -1.0     # 闪回剩余秒数，<0 表示不在闪回
 var flash_total := 1.0
+var _flash_last_ms := 0
 var started := false       # 已离开标题
+var dbg := false           # 网址带 ?dbg 时在控制台打印输入轨迹（排查用）
 
 # 节点
 var world: Node2D
@@ -69,6 +71,8 @@ func _ready() -> void:
 	_build_world()
 	_build_ui()
 	load_settings()
+	if OS.has_feature("web"):
+		dbg = str(JavaScriptBridge.eval("location.search")).contains("dbg")
 	get_viewport().size_changed.connect(_on_resize)
 	_on_resize()
 	if OS.get_cmdline_user_args().has("--test"):
@@ -96,11 +100,17 @@ func _process(delta: float) -> void:
 	if flash_left >= 0.0:
 		flash_bar.visible = true
 		flash_bar.value = flash_left / flash_total * 100.0
+		# 用真实时间计时：手机卡顿掉帧时引擎会压低每帧的 delta，闪回会被拖得没完没了
+		var now_ms := Time.get_ticks_msec()
+		var real_dt: float = clamp((now_ms - _flash_last_ms) / 1000.0, 0.0, 0.5)
+		_flash_last_ms = now_ms
 		if not fast and not saying:
-			flash_left -= delta
-			C.on_flash_tick(flash_left)
-			if flash_left < 0.0:
+			flash_left -= max(delta, real_dt)
+			if flash_left <= 0.0:
+				flash_left = 0.0       # 停在 0 交给 end_flashback 收尾（它把 <0 当作“不在闪回”）
 				end_flashback()
+			else:
+				C.on_flash_tick(flash_left)
 	else:
 		flash_bar.visible = false
 
@@ -110,7 +120,8 @@ func _build_world() -> void:
 	world = Node2D.new(); add_child(world)
 	bg = Sprite2D.new(); bg.centered = false; world.add_child(bg)
 	patches = Node2D.new(); world.add_child(patches)
-	hint_layer = Node2D.new(); world.add_child(hint_layer)
+	var hl := CanvasLayer.new(); hl.layer = 2; add_child(hl)   # 提示框和点按反馈画在模糊层上面，不被糊掉
+	hint_layer = Node2D.new(); hl.add_child(hint_layer)
 	var bl := CanvasLayer.new(); bl.layer = 1; add_child(bl)
 	blur_rect = ColorRect.new(); blur_rect.size = Vector2(VW, VH); blur_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new(); sm.shader = load("res://scripts/blur.gdshader"); blur_rect.material = sm
@@ -296,6 +307,7 @@ func new_game() -> void:
 	await C.start()
 
 func goto(id: String, do_save := true) -> void:
+	_d("goto "+id)
 	room = id
 	selected = ""
 	var tex: String = C.room_bg(id)
@@ -345,6 +357,39 @@ func patch_rect(r: Rect2, col: Color) -> ColorRect:
 
 # ================================================================ 输入（场景）
 
+## 手机网页上一次触摸会产生两份点击：引擎把触摸转成的鼠标事件，加上浏览器（iOS Safari）随后补发的鼠标事件。
+## 不拦下来就等于点了两下：字幕连跳、背包道具选中又立刻放下、键盘一次输两位、闸刀扳两次跳闸。
+## 规则：最近 1 秒内有过触摸，就丢掉所有“不是由触摸转来”的鼠标按键事件；另外 120ms 内同一位置的重复按下也丢掉。
+var _last_touch_ms := -100000
+var _last_press_ms := -10000
+var _last_press_pos := Vector2(-999, -999)
+var _drop_release := false
+
+func _input(e: InputEvent) -> void:
+	var now := Time.get_ticks_msec()
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		_last_touch_ms = now
+		return
+	if not (e is InputEventMouseButton):
+		return
+	if e.device != InputEvent.DEVICE_ID_EMULATION and now - _last_touch_ms < 1000:
+		get_viewport().set_input_as_handled()
+		return
+	if e.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if e.pressed:
+		if now - _last_press_ms < 120 and e.position.distance_to(_last_press_pos) < 40.0:
+			_drop_release = true
+			get_viewport().set_input_as_handled()
+			return
+		_last_press_ms = now
+		_last_press_pos = e.position
+	elif _drop_release:
+		_drop_release = false
+		get_viewport().set_input_as_handled()
+
+# ================================================================ 输入（场景）
+
 func _unhandled_input(e: InputEvent) -> void:
 	if not started or overlay != null or busy:
 		return
@@ -391,17 +436,24 @@ func hold(id: String, frames := 60) -> void:
 	C.on_hold_end(room, id)
 
 func drag(id: String, d := Vector2.ZERO) -> void:
+	_d("drag %s %s" % [id, d])
 	if busy or saying:
 		return
 	await C.on_drag(room, id, d)
 
+func _d(m: String) -> void:
+	if dbg:
+		print("DBG ", m, " | room=", room, " ov=", (overlay.kind if overlay != null else "-"), " busy=", busy, " say=", saying, " sel=", selected, " inv=", inv, " c=", S.get("c", {}).size(), " frags=", S.get("frags", []).size())
+
 func tap(pos: Vector2) -> void:
+	_d("tap %s %s" % [pos, C.hotspot_at(room, pos)])
 	if busy:
 		return
 	if saying:
 		advanced.emit()
 		return
 	var hit: String = C.hotspot_at(room, pos)
+	_tap_ring(pos, hit != "")
 	if hit == "":
 		if selected != "":
 			selected = ""
@@ -416,11 +468,27 @@ func tap(pos: Vector2) -> void:
 	else:
 		await C.on_tap(room, hit)
 
+func _tap_ring(pos: Vector2, hit: bool) -> void:
+	## 点按反馈：手指落点出现一个淡圈，点到东西时更亮，让玩家知道这一下被收到了
+	var ring := Line2D.new()
+	ring.width = 4.0
+	ring.default_color = Color(0.95, 0.9, 0.7, 0.85) if hit else Color(0.8, 0.85, 0.85, 0.35)
+	for i in 33:
+		var a := TAU * i / 32.0
+		ring.add_point(Vector2(cos(a), sin(a)) * 34.0)
+	ring.position = pos
+	hint_layer.add_child(ring)
+	var tw := create_tween()
+	tw.tween_property(ring, "scale", Vector2(1.8, 1.8), 0.35)
+	tw.parallel().tween_property(ring, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(ring.queue_free)
+
 func show_hints() -> void:
 	if busy or saying or overlay != null:
 		return
 	for c in hint_layer.get_children():
-		c.queue_free()
+		if c is ReferenceRect:
+			c.queue_free()
 	for r in C.visible_spots(room):
 		var box := ReferenceRect.new(); box.position = r.position; box.size = r.size
 		box.border_color = Color(0.9, 0.85, 0.6, 0.9); box.border_width = 4; box.editor_only = false
@@ -428,7 +496,8 @@ func show_hints() -> void:
 		hint_layer.add_child(box)
 	await wait(1.4)
 	for c in hint_layer.get_children():
-		c.queue_free()
+		if c is ReferenceRect:
+			c.queue_free()
 
 # ================================================================ 背包
 
@@ -491,6 +560,7 @@ func view_item(id: String) -> void:
 	await C.on_item_view(id)
 
 func toast(t: String) -> void:
+	_d("toast "+t)
 	toast_label.text = t
 	var my := t
 	await wait(1.6)
@@ -506,6 +576,7 @@ func _on_catcher_input(e: InputEvent) -> void:
 		catcher.accept_event()
 
 func say(text: String) -> void:
+	_d("say "+text)
 	sub.text = text
 	sub_panel.visible = true
 	if fast:
@@ -552,6 +623,7 @@ func panel_submit(kind: String, answer: String) -> void:
 
 ## 文档浮层：大字始终能读；small 里的小字没戴眼镜时只显示“字太小，看不清”
 func show_doc(title: String, lines: Array, small: Array = [], can_read_small := true, extra: Control = null) -> void:
+	_d("doc "+title)
 	overlay = {"kind": "doc", "target": title}
 	set_hud(false)
 	var r := _ov_panel(Color(0, 0, 0, 0.75))
@@ -578,6 +650,7 @@ func show_doc(title: String, lines: Array, small: Array = [], can_read_small := 
 
 ## 键盘：3×4，可选择键上不显示数字
 func open_keypad(target: String, title: String) -> void:
+	_d("keypad "+target)
 	overlay = {"kind": "keypad", "target": target}
 	set_hud(false)
 	var r := _ov_panel(Color(0, 0, 0, 0.85))
@@ -624,6 +697,7 @@ func phone_show(text: String) -> void:
 
 ## 碎片（记忆）浮层：静帧或黑屏声音，逐句点击推进
 func fragment(id: String, img: String, lines: Array, after: Array = [], replay := false) -> void:
+	_d("fragment "+id)
 	block(true)
 	var r := _ov_panel(Color(0, 0, 0, 1))
 	overlay = {"kind": "fragment", "target": id}
@@ -652,6 +726,7 @@ func fragment(id: String, img: String, lines: Array, after: Array = [], replay :
 
 ## 配电面板：五个闸刀 + 复位按钮。每按一下都提交给内容层，由内容层决定重画或关闭
 func open_breaker(states: Array, labels: Array) -> void:
+	_d("breaker %s" % [states])
 	overlay = {"kind": "breaker", "target": "panel"}
 	set_hud(false)
 	var r := _ov_panel(Color(0.03, 0.04, 0.04, 0.95))
@@ -689,10 +764,13 @@ func open_breaker(states: Array, labels: Array) -> void:
 # ================================================================ 闪回
 
 func start_flashback(id: String, secs: float) -> void:
+	_d("start_flashback %s %s" % [id, secs])
 	flash_total = secs; flash_left = secs
+	_flash_last_ms = Time.get_ticks_msec()
 	goto(id, false)
 
 func end_flashback() -> void:
+	_d("end_flashback left=%s" % flash_left)
 	if flash_left < 0.0:
 		return
 	flash_left = -1.0
@@ -738,12 +816,21 @@ func _draw_wall(msg: String) -> void:
 			r.add_child(cell)
 	# 已放的卡
 	var placed: Dictionary = S.wall
+	var per_cell := {}
 	for m in placed:
-		var bo: Array = placed[m].split("|")
-		var bi := _idx(bands, bo[0]); var oi := _idx(owners, bo[1])
+		if not per_cell.has(placed[m]):
+			per_cell[placed[m]] = []
+		per_cell[placed[m]].append(m)
+	for key in per_cell:
+		var bo: Array = key.split("|")
+		var bi := _idx(bands, bo[0])
+		var oi := _idx(owners, bo[1])
 		if bi < 0 or oi < 0:
 			continue
-		r.add_child(_card(m, Rect2(x0 + bi * cw + 12, y0 + oi * ch + 12, cw - 24, ch - 24)))
+		var ms: Array = per_cell[key]
+		var hh := (ch - 16.0) / ms.size()
+		for k in ms.size():
+			r.add_child(_card(ms[k], Rect2(x0 + bi * cw + 10, y0 + oi * ch + 8 + k * hh, cw - 20, hh - 4), ms.size() > 1))
 	# 托盘：未放的卡
 	var tray := Panel.new(); tray.position = Vector2(0, 710); tray.size = Vector2(VW, 230)
 	tray.add_theme_stylebox_override("panel", _style(Color(0.03, 0.03, 0.03, 0.9), Color(0.2, 0.2, 0.2), 0))
@@ -776,7 +863,7 @@ func _idx(arr: Array, key: String) -> int:
 			return i
 	return -1
 
-func _card(m: String, rect: Rect2) -> Button:
+func _card(m: String, rect: Rect2, compact := false) -> Button:
 	var info: Dictionary = C.frag_info(m)
 	var locked: bool = S.locked.has(info.group)
 	var b := Button.new(); b.position = rect.position; b.size = rect.size; b.focus_mode = Control.FOCUS_NONE
@@ -785,9 +872,13 @@ func _card(m: String, rect: Rect2) -> Button:
 	st.set_border_width_all(6 if (m == wall_sel or locked) else 2)
 	b.add_theme_stylebox_override("normal", st); b.add_theme_stylebox_override("hover", st); b.add_theme_stylebox_override("pressed", st)
 	b.clip_contents = true
-	var l := make_label(info.name, Vector2(14, 10), Vector2(rect.size.x - 28, 110), 28, Color(0.12, 0.1, 0.08)); b.add_child(l)
-	var gtxt: String = info.group_label + ("　已锁定" if locked else "")
-	b.add_child(make_label(gtxt, Vector2(14, rect.size.y - 50), Vector2(rect.size.x - 28, 44), 24, Color(0.35, 0.3, 0.25)))
+	if compact:
+		var name1: String = info.name.split("\n")[0]
+		b.add_child(make_label(name1 + ("　已锁" if locked else ""), Vector2(10, 2), Vector2(rect.size.x - 20, rect.size.y - 4), 24, Color(0.12, 0.1, 0.08)))
+	else:
+		var l := make_label(info.name, Vector2(14, 10), Vector2(rect.size.x - 28, 110), 28, Color(0.12, 0.1, 0.08)); b.add_child(l)
+		var gtxt: String = info.group_label + ("　已锁定" if locked else "")
+		b.add_child(make_label(gtxt, Vector2(14, rect.size.y - 50), Vector2(rect.size.x - 28, 44), 24, Color(0.35, 0.3, 0.25)))
 	if not locked:
 		b.pressed.connect(func(): wall_sel = "" if wall_sel == m else m; _draw_wall(""))
 	else:

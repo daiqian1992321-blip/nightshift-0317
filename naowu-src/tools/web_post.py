@@ -3,7 +3,7 @@
 用法：python3 naowu-src/tools/web_post.py <仓库根目录>   （在 build_web.sh 导出到 naowu/ 之后跑）"""
 import gzip, json, re, sys
 from pathlib import Path
-root = Path(sys.argv[1]); out = root / "naowu"; tpl = root / "sanbingqu"
+root = Path(sys.argv[1]); out = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "naowu"; tpl = root / "sanbingqu"
 html = (tpl / "index.html").read_text(encoding="utf-8")
 wasm = out / "index.wasm"
 if wasm.exists():

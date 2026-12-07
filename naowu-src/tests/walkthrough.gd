@@ -17,6 +17,7 @@ func _initialize() -> void:
 	G.fast = true
 	await run(false)
 	await run(true)
+	await flash_realtime()
 	for l in log_lines:
 		print(l)
 	print("RESULT %d passed, %d failed" % [passed, failed])
@@ -69,6 +70,44 @@ func back() -> void:
 	G.go_back()
 	await idle()
 
+func _mb(pos: Vector2, pressed: bool, dev: int) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT; e.pressed = pressed; e.position = pos; e.global_position = pos; e.device = dev
+	Input.parse_input_event(e)
+	await process_frame
+
+func real_tap(canvas_pos: Vector2) -> void:
+	## 模拟真机：触摸按下/抬起（引擎自动生成一组模拟鼠标事件），随后浏览器再补发一组兼容鼠标事件
+	var pos: Vector2 = G.get_viewport().get_final_transform() * canvas_pos
+	var t := InputEventScreenTouch.new(); t.position = pos; t.pressed = true
+	Input.parse_input_event(t); await process_frame
+	var r := InputEventScreenTouch.new(); r.position = pos; r.pressed = false
+	Input.parse_input_event(r); await process_frame
+	await _mb(pos, true, 32)
+	await _mb(pos, false, 32)
+	await idle()
+
+func flash_realtime() -> void:
+	## 闪回在真实时间里会自己结束（不靠测试代码手动收尾），中途进倒影特写再返回也一样
+	G.delete_save()
+	await G.new_game()
+	await idle(10)
+	G.goto("dorm")
+	G.S.frags.append("M-03")
+	G.fast = false
+	G.start_flashback("flash", 1.5)
+	await create_timer(0.3).timeout
+	G.tap(C.hotspot_center("flash", "reflection"))
+	await create_timer(0.3).timeout
+	var was_refl: bool = G.room == "cu_refl"
+	G.go_back()
+	var t := Time.get_ticks_msec()
+	while G.room != "dorm" and Time.get_ticks_msec() - t < 4000:
+		await process_frame
+	ok(was_refl and G.room == "dorm" and G.flash_left < 0.0, "闪回到时间自动结束，回到宿舍（中途看过倒影）")
+	G.fast = true
+	await idle()
+
 func view(id: String) -> void:
 	await G.view_item(id)
 	await idle()
@@ -81,6 +120,11 @@ func run(fog: bool) -> void:
 	await idle(10)
 	# ---------------- 序章
 	ok(G.room == "pod_in" and G.S.frags.has("M-01"), tag + "A00 苏醒在舱内，拿到 M-01")
+	if not fog:
+		# 真实输入链路：模拟手机触摸（引擎转出的鼠标事件 + 浏览器补发的鼠标事件），必须只算一次点击
+		await real_tap(center("wrist"))
+		ok(G.S.wrist == 1, "真实触摸能点到场景物件，且一次触摸只算一次点击")
+		G.S.wrist = 0
 	await drag("lever", Vector2(0, 200))
 	ok(not G.S.out, tag + "没看手腕前拉杆无效")
 	await tap("wrist"); await tap("wrist")

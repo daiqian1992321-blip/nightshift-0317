@@ -5,7 +5,7 @@ extends RefCounted
 var G
 const START_ROOM := "pod_in"
 const LOCKER_CODE := "3917"
-const BLUR := 2.2            # 没戴眼镜时的模糊
+const BLUR := 1.2            # 没戴眼镜时的模糊
 const FLASH_SECS := 25.0     # 可玩闪回时长
 
 # ---------------------------------------------------------------- 房间与热区（1920×1080）
