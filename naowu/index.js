@@ -136,7 +136,46 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 		}), { headers: response.headers });
 	}
 
+	// 三病区: load a gzip copy of the engine (.wasm.gz) and unpack it in the browser.
+	// Cuts the engine download to about a quarter and keeps every file under host size limits.
+	function loadGzipWasm(file, tracker) {
+		const gzFile = file + '.gz';
+		const sizes = (typeof window !== 'undefined' && window.SBQ_GZ_SIZES) || {};
+		tracker[file] = {
+			total: sizes[gzFile.split('/').pop()] || 0,
+			loaded: 0,
+			done: false,
+		};
+		return fetch(gzFile).then(function (response) {
+			if (!response.ok) {
+				return Promise.reject(new Error(`Failed loading file '${gzFile}'`));
+			}
+			return getTrackedResponse(response, tracker[file]).arrayBuffer();
+		}).then(function (buf) {
+			const head = new Uint8Array(buf, 0, 4);
+			let body;
+			if (head[0] === 0x1f && head[1] === 0x8b) {
+				body = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+			} else if (head[0] === 0x00 && head[1] === 0x61 && head[2] === 0x73 && head[3] === 0x6d) {
+				body = buf; // host already unpacked it (Content-Encoding: gzip)
+			} else {
+				return Promise.reject(new Error(`Unexpected data in '${gzFile}'`));
+			}
+			return new Response(body, { headers: { 'Content-Type': 'application/wasm' } });
+		});
+	}
+
 	function loadFetch(file, tracker, fileSize, raw) {
+		if (raw && /\.wasm$/.test(file)) {
+			if (typeof DecompressionStream === 'undefined') {
+				return Promise.reject(new Error('浏览器版本过旧。iPhone 请把系统升级到 iOS 16.4 以上，安卓请用最新版 Chrome。'));
+			}
+			return loadGzipWasm(file, tracker);
+		}
+		return loadFetchPlain(file, tracker, fileSize, raw);
+	}
+
+	function loadFetchPlain(file, tracker, fileSize, raw) {
 		tracker[file] = {
 			total: fileSize || 0,
 			loaded: 0,
@@ -714,6 +753,7 @@ const Engine = (function () {
 					// This caused a regression with the Mono build (which uses an older emscripten version).
 					// Make sure to test that when refactoring.
 					return new Promise(function (resolve, reject) {
+						promise.catch(reject); // 三病区: surface download errors instead of hanging
 						promise.then(function (response) {
 							const cloned = new Response(response.clone().body, { 'headers': [['content-type', 'application/wasm']] });
 							Godot(me.config.getModuleConfig(loadPath, cloned)).then(function (module) {
@@ -725,7 +765,7 @@ const Engine = (function () {
 									}
 									resolve();
 								});
-							});
+							}).catch(reject);
 						});
 					});
 				}
