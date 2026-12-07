@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dv43t1k5kwkvf"
-path="res://.godot/imported/cu_reflection.png-2b325dc4ee6574ee206cf9dbbf9697d2.ctex"
+uid="uid://pm8lvkqvixfi"
+path="res://.godot/imported/fr_m01.jpg-b70dc02ae240084c1d51d56e1808d7f4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/cu/cu_reflection.png"
-dest_files=["res://.godot/imported/cu_reflection.png-2b325dc4ee6574ee206cf9dbbf9697d2.ctex"]
+source_file="res://art/fr/fr_m01.jpg"
+dest_files=["res://.godot/imported/fr_m01.jpg-b70dc02ae240084c1d51d56e1808d7f4.ctex"]
 
 [params]
 

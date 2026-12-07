@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cli2l6minfcre"
-path="res://.godot/imported/bg_dorm_d2.png-83006f252b534a520d6c14387487d4f6.ctex"
+uid="uid://d32rfniwygcca"
+path="res://.godot/imported/fr_m06.jpg-b97cc65399919c4b570a410d199e1f2a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/bg/bg_dorm_d2.png"
-dest_files=["res://.godot/imported/bg_dorm_d2.png-83006f252b534a520d6c14387487d4f6.ctex"]
+source_file="res://art/fr/fr_m06.jpg"
+dest_files=["res://.godot/imported/fr_m06.jpg-b97cc65399919c4b570a410d199e1f2a.ctex"]
 
 [params]
 

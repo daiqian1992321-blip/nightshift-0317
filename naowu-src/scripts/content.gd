@@ -29,7 +29,7 @@ const ROOMS := {
 	"flash": {"bg": "res://art/bg/bg_dorm_d2", "back": "__flash", "spots": {
 		"reflection": Rect2(900, 300, 220, 480), "bed": Rect2(0, 560, 670, 360)}},
 	"cu_refl": {"bg": "res://art/cu/cu_reflection", "back": "flash", "spots": {
-		"keys": Rect2(700, 240, 520, 660)}},
+		"keys": Rect2(720, 220, 420, 560)}},
 	"power": {"bg": "res://art/bg/bg_power", "back": "corridor", "spots": {
 		"panel": Rect2(465, 270, 995, 470), "manual": Rect2(100, 300, 230, 420)}},
 }
@@ -55,9 +55,9 @@ const FRAGS := {
 	"M-03": {"name": "两天前的宿舍\n柜门上的倒影", "group": "G1", "ans": "T4|L", "img": "res://art/bg/bg_dorm_d2",
 		"lines": ["两天前。灯亮着，门开着。", "护卫在走廊开我的柜子。", "我在床板背面，用右手刻下第三道。"]},
 	"M-04": {"name": "楼道口\n身后的车", "group": "G1", "ans": "T4|L", "img": "res://art/fr/fr_m04",
-		"lines": ["傍晚。我站在楼道口。", "江对岸是北岸的灯。起雾了。", "身后，一辆车停了下来。", "车门开了。"]},
+		"lines": ["傍晚。我站在楼道口。", "下着雨。江对岸是北岸的灯，起雾了。", "门口停着一辆车。", "车门开着。"]},
 	"M-05": {"name": "左手\n划火柴点烟", "group": "G2", "ans": "T1|J", "img": "res://art/fr/fr_m05",
-		"lines": ["一只手划着火柴。", "左手。手指上一枚旧戒指。", "窗外是码头的吊机。烟点着了。"]},
+		"lines": ["一只手划着火柴。", "左手。", "另一只手捏着火柴盒，手指上一枚旧戒指。", "窗外是码头的吊机。"]},
 	"M-06": {"name": "雨夜\n江边码头", "group": "G2", "ans": "?|U", "img": "res://art/fr/fr_m06",
 		"lines": ["雨。", "江边的码头，路灯在雨里化开。", "看不清是哪一岸，也看不出是哪一年。"]},
 }
@@ -229,11 +229,13 @@ func _flash_intro() -> void:
 # 倒影：左右镜像的键盘，护卫依次按下四个键（不显示数字）
 const REFL_SEQ := [0, 6, 2, 8]   # 镜像格子：3、9、1、7 的倒影位置
 func _refl_grid() -> void:
+	# 倒影图是左右镜像的柜门键盘；高亮按画面里的位置（3 列 × 4 行）
 	var cells := []
+	var xs := [806, 921, 1047]
+	var ys := [299, 425, 563, 677]
 	for i in 12:
-		var r := Rect2(720 + (i % 3) * 165, 250 + (i / 3) * 160, 150, 145)
-		cells.append(G.patch_rect(r, Color(0.55, 0.57, 0.6, 0.55)))
-	G.patch_label("（柜门上的倒影）", Vector2(820, 900), 36, Color(0.85, 0.85, 0.85))
+		var r := Rect2(xs[i % 3] - 50, ys[i / 3] - 50, 100, 100)
+		cells.append(G.patch_rect(r, Color(1, 0.95, 0.8, 0.0)))
 	if refl_running:
 		return
 	refl_running = true
@@ -244,10 +246,10 @@ func _refl_grid() -> void:
 			var c: ColorRect = cells[k]
 			if not is_instance_valid(c):
 				break
-			c.color = Color(0.95, 0.92, 0.8, 0.95)
+			c.color = Color(1, 0.95, 0.8, 0.55)
 			await G.get_tree().create_timer(0.55).timeout
 			if is_instance_valid(c):
-				c.color = Color(0.55, 0.57, 0.6, 0.55)
+				c.color = Color(1, 0.95, 0.8, 0.0)
 			await G.get_tree().create_timer(0.25).timeout
 		await G.get_tree().create_timer(1.4).timeout
 	refl_running = false
