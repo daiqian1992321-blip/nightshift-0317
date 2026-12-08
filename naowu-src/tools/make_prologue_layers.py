@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 R = Path(sys.argv[1]); A = R / "art"; O = A / "pro"; O.mkdir(exist_ok=True)
 
-def layers(src, polys, name, erase=(), feather=5, grow=14):
+def layers(src, polys, name, erase=(), feather=5, grow=14, donor=None):
     im = Image.open(src).convert("RGB")
     m = Image.new("L", im.size, 0); d = ImageDraw.Draw(m)
     for p in polys: d.polygon(p, fill=255)
@@ -19,6 +19,13 @@ def layers(src, polys, name, erase=(), feather=5, grow=14):
         e = Image.new("L", im.size, 0); de = ImageDraw.Draw(e)
         for p in erase: de.polygon(p, fill=255)
         arr = cv2.inpaint(np.array(im)[:, :, ::-1], np.array(e), 9, cv2.INPAINT_TELEA)[:, :, ::-1]
+        if donor:                       # 修补处是糊的：借旁边一块布料的细节纹理叠上去
+            src_a = np.array(im).astype(np.float32)
+            dx, dy = donor
+            sh = np.roll(np.roll(src_a, -dy, axis=0), -dx, axis=1)
+            detail = sh - cv2.GaussianBlur(sh, (0, 0), 6)
+            w = cv2.GaussianBlur(np.array(e).astype(np.float32) / 255, (0, 0), 4)[..., None]
+            arr = np.clip(arr.astype(np.float32) + detail * w, 0, 255).astype(np.uint8)
         n2 = Image.fromarray(arr.copy()); n2.putalpha(soft); near = n2
     near.save(O / f"{name}_near.png", optimize=True)
     big = m.filter(ImageFilter.MaxFilter(grow * 2 + 1))
@@ -29,9 +36,9 @@ POD_NEAR = [
     [(0,1080),(0,620),(140,650),(330,680),(450,710),(570,760),(640,735),(760,725),(850,760),(900,800),(930,745),(1050,728),(1160,760),(1260,820),(1380,790),(1470,755),(1500,700),(1530,560),(1560,350),(1600,150),(1660,0),(1920,0),(1920,1080)],
     [(200,0),(330,60),(450,120),(700,180),(960,218),(1250,195),(1450,135),(1560,60),(1660,0)],
 ]
-STRAP_LOOSE = [(940,925),(1040,915),(1130,880),(1235,862),(1262,880),(1240,925),(1140,945),(1080,1010),(1010,1020),(945,1000)]
+STRAP_LOOSE = [(940,925),(1040,915),(1130,880),(1235,862),(1262,880),(1240,925),(1140,945),(1132,1018),(1080,1024),(1010,1020),(945,1000)]
 LEVER_ROD = [(1712,436),(1800,436),(1800,770),(1700,770)]   # 杆身和握柄由程序画（要能绕转轴摆动）
-layers(A/"bg/bg_pod_inside.jpg", POD_NEAR, "pod", erase=[STRAP_LOOSE, LEVER_ROD])
+layers(A/"bg/bg_pod_inside.jpg", POD_NEAR, "pod", erase=[STRAP_LOOSE, LEVER_ROD], donor=(-300, 40))
 
 LAB_NEAR = [
     [(596,548),(640,300),(760,150),(880,118),(965,128),(1005,200),(985,330),(1120,385),(1160,560),(1185,780),(1170,885),(1050,895),(690,895),(655,845),(655,700),(690,600)],
@@ -89,3 +96,36 @@ if (SRC / "N2.jpg").exists():
     Image.fromarray(base.copy()).save(O / "n2.jpg", quality=90)
     c = im.copy(); c.putalpha(m.filter(ImageFilter.GaussianBlur(3))); c.save(O / "n2_hand.png")
     print("N2 ok")
+
+# ---- 正式 N4：右腕约束带 + 钩形扣头。灰底抠透明；带身切一段做可平铺纹理，扣头单独切出
+if (SRC / "N4.png").exists():
+    bgr = cv2.imread(str(SRC / "N4.png"))
+    h, w = bgr.shape[:2]
+    mk = np.zeros((h + 2, w + 2), np.uint8)
+    for s in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]:
+        cv2.floodFill(bgr, mk, s, 0, (10, 10, 10), (10, 10, 10), 4 | cv2.FLOODFILL_MASK_ONLY | cv2.FLOODFILL_FIXED_RANGE | (255 << 8))
+    fg = np.where(mk[1:-1, 1:-1] > 0, 0, 255).astype(np.uint8)
+    fg = cv2.GaussianBlur(cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), (3, 3), 0)
+    rgba = np.dstack([bgr, fg])
+    # 带身：两端缝线之间，上下各收 6px 去掉毛边；左右 60px 交叉淡化成可平铺
+    body = rgba[308:460, 300:1460].astype(np.float32)
+    n = 60; t = np.linspace(0, 1, n)[None, :, None]
+    body[:, :n] = body[:, :n] * t + body[:, -n:] * (1 - t)
+    body = body[:, :-n]
+    strip = cv2.resize(body, (body.shape[1] * 64 // body.shape[0], 64), interpolation=cv2.INTER_AREA)
+    strip[..., 3] = 255
+    cv2.imwrite(str(O / "n4_strap.png"), strip.astype(np.uint8))
+    # 扣头：扣框中心 (1720,380)，钩口中心约 (1985,330)；缩到游戏里扣框高 ~52px
+    k = 2 * 52 / 214                     # 存 2 倍分辨率，游戏里缩 0.5
+    bk = rgba[262:500, 1590:2050]
+    cv2.imwrite(str(O / "n4_buckle.png"), cv2.resize(bk, (int(bk.shape[1] * k), int(bk.shape[0] * k)), interpolation=cv2.INTER_AREA))
+    print("N4 ok  buckle origin", (1720 - 1590) * k / 2, (380 - 262) * k / 2, " hook", (1985 - 1720) * k / 2, (330 - 380) * k / 2)
+
+# ---- 机械扣弹开时手腕往回抽：从近景层切出手腕一块，上/左/右三边羽化，避免移动时露出直边
+pn = Image.open(O / "pod_near.png").convert("RGBA")
+wp = pn.crop((120, 720, 590, 1080))
+fm = Image.new("L", wp.size, 0); ImageDraw.Draw(fm).rectangle((28, 28, wp.width - 29, wp.height + 40), fill=255)
+fm = fm.filter(ImageFilter.GaussianBlur(14))
+from PIL import ImageChops
+wp.putalpha(ImageChops.multiply(wp.getchannel("A"), fm)); wp.save(O / "wrist_patch.png")
+print("wrist_patch ok")

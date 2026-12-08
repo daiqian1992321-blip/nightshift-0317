@@ -451,6 +451,8 @@ func _build_pod() -> void:
 	cuff_tongue_small.position = Vector2(268, 805)
 	cuff_tongue_small.color = Color(0.72, 0.74, 0.74); cuff_tongue_small.visible = false
 	near.add_child(cuff_tongue_small)
+	# 灰盒占位块：正式图里看不出是什么，只留逻辑不画（反馈靠手腕回抽和声音）
+	cuff_block.self_modulate.a = 0.0; cuff_tongue_small.self_modulate.a = 0.0
 	# 释放杆（程序画，能绕转轴摆动）
 	lever = Node2D.new(); lever.position = PIVOT; near.add_child(lever)
 	var lv := Sprite2D.new(); lv.centered = false; lv.texture = tex("res://art/pro/lever_cut")
@@ -465,12 +467,25 @@ func _build_pod() -> void:
 	var edge := Line2D.new(); edge.name = "edge"; edge.width = 3; edge.default_color = Color(0.3, 0.3, 0.33, 0.6)
 	strap.add_child(edge)
 	buckle = Node2D.new(); near.add_child(buckle)
-	var frame := Line2D.new(); frame.width = 8; frame.default_color = Color(0.7, 0.72, 0.72); frame.closed = true
-	frame.points = PackedVector2Array([Vector2(-22, -26), Vector2(22, -26), Vector2(22, 26), Vector2(-22, 26)])
-	buckle.add_child(frame)
-	var hook := Line2D.new(); hook.width = 7; hook.default_color = Color(0.78, 0.8, 0.8)
-	hook.points = PackedVector2Array([Vector2(22, -14), Vector2(48, -18), Vector2(62, -2), Vector2(56, 16), Vector2(42, 18)])
-	buckle.add_child(hook)
+	var n4s := tex("res://art/pro/n4_strap")
+	var n4b := tex("res://art/pro/n4_buckle")
+	if n4s != null and n4b != null:
+		# 正式 N4：带身用平铺纹理，扣头用切出来的图（原点在扣框中心）
+		strap.texture = n4s; strap.texture_mode = Line2D.LINE_TEXTURE_TILE
+		strap.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		strap.default_color = Color(0.82, 0.82, 0.86); strap.width = 40
+		strap.joint_mode = Line2D.LINE_JOINT_ROUND
+		edge.visible = false
+		var bs := Sprite2D.new(); bs.texture = n4b; bs.centered = false; bs.scale = Vector2(0.5, 0.5)
+		bs.position = -Vector2(31.6, 28.7); buckle.add_child(bs)
+		hook_off = Vector2(64.4, -12.1)
+	else:
+		var frame := Line2D.new(); frame.width = 8; frame.default_color = Color(0.7, 0.72, 0.72); frame.closed = true
+		frame.points = PackedVector2Array([Vector2(-22, -26), Vector2(22, -26), Vector2(22, 26), Vector2(-22, 26)])
+		buckle.add_child(frame)
+		var hook := Line2D.new(); hook.width = 7; hook.default_color = Color(0.78, 0.8, 0.8)
+		hook.points = PackedVector2Array([Vector2(22, -14), Vector2(48, -18), Vector2(62, -2), Vector2(56, 16), Vector2(42, 18)])
+		buckle.add_child(hook)
 	buckle.position = BUCKLE_REST
 	for i in N_STRAP:
 		var p := ANCHOR.lerp(BUCKLE_REST, float(i) / (N_STRAP - 1))
@@ -478,8 +493,7 @@ func _build_pod() -> void:
 	_strap_rest_shape()
 	# 左手腕（机械扣弹开时手腕往回抽一下）
 	wrist_patch = Sprite2D.new(); wrist_patch.centered = false
-	var at := AtlasTexture.new(); at.atlas = tex("res://art/pro/pod_near"); at.region = Rect2(120, 720, 470, 360)
-	wrist_patch.texture = at; wrist_patch.position = Vector2(120, 720); wrist_patch.visible = false
+	wrist_patch.texture = tex("res://art/pro/wrist_patch"); wrist_patch.position = Vector2(120, 720); wrist_patch.visible = false
 	near.add_child(wrist_patch)
 	near.move_child(wrist_patch, 1)
 
@@ -527,6 +541,7 @@ func _strap_rest_shape() -> void:
 
 var strap_idle := true
 var buckle_target := BUCKLE_REST
+var hook_off := Vector2.ZERO               # 扣框中心 → 钩口（N4 时钩口挂在挂环上）
 
 func _strap_step(delta: float) -> void:
 	var n := N_STRAP
@@ -537,7 +552,7 @@ func _strap_step(delta: float) -> void:
 			var p := ANCHOR.lerp(c, t).lerp(c.lerp(buckle.position, t), t)
 			strap_pts[i] = strap_pts[i].lerp(p, min(1.0, delta * 12.0)); strap_prev[i] = strap_pts[i]
 	else:
-		var end: Vector2 = ring_pos() + Vector2(10, 4) if st.hooked else buckle_target
+		var end: Vector2 = (ring_pos() - hook_off.rotated(buckle.rotation) + (Vector2.ZERO if hook_off != Vector2.ZERO else Vector2(10, 4))) if st.hooked else buckle_target
 		buckle.position = end
 		var d := ANCHOR.distance_to(end)
 		var seg: float = clamp(d * 1.12, 240.0, STRAP_MAX) / (n - 1)
@@ -557,7 +572,12 @@ func _strap_step(delta: float) -> void:
 				if i > 0: strap_pts[i] = a + dd * diff
 				if i + 1 < n - 1: strap_pts[i + 1] = b - dd * diff
 		strap_pts[0] = ANCHOR; strap_pts[n - 1] = end
-	strap.points = PackedVector2Array(strap_pts)
+	# 画的时候平滑几遍：物理点在松弛时会折成锯齿，带子纹理一折就像拧麻花
+	var sm: Array = strap_pts.duplicate()
+	for _k in 3:
+		for i in range(1, n - 1):
+			sm[i] = sm[i].lerp((sm[i - 1] + sm[i + 1]) * 0.5, 0.6)
+	strap.points = PackedVector2Array(sm)
 	var e: Line2D = strap.get_node("edge")
 	e.points = PackedVector2Array(strap_pts.map(func(p): return p + Vector2(0, -12)))
 	# 扣头朝向跟着带子末端
@@ -599,8 +619,9 @@ func pod_drag(p: Vector2, kind: String) -> void:
 		var old := buckle_target
 		buckle_target = q
 		_buckle_clinks(old, q)
-		nearest_ring = min(nearest_ring, q.distance_to(ring_pos()))
-		if q.distance_to(ring_pos()) < SNAP:
+		var dr: float = min(q.distance_to(ring_pos()), (q + hook_off.rotated(buckle.rotation)).distance_to(ring_pos()))
+		nearest_ring = min(nearest_ring, dr)
+		if dr < SNAP:
 			st.hooked = true
 			drag_kind = "lever"
 			sfx(["sfx_buckle_clink", "sfx_key_press"], -2.0, 0.08)
