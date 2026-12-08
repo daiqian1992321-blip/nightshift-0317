@@ -15,12 +15,16 @@ else:
 pck = (out / "index.pck").stat().st_size
 gz = (out / "index.wasm.gz").stat().st_size
 cfg = json.loads(re.search(r"const GODOT_CONFIG = (\{.*?\});", html).group(1))
-cfg["fileSizes"] = {"index.pck": pck, "index.wasm": wasm_size}
+# 资源包带内容指纹：每次发布地址都变，手机和浏览器不会继续用缓存里的旧包
+import hashlib
+ver = hashlib.md5((out / "index.pck").read_bytes()).hexdigest()[:8]
+cfg["mainPack"] = "index.pck?v=" + ver
+cfg["fileSizes"] = {"index.pck": pck, "index.pck?v=" + ver: pck, "index.wasm": wasm_size}
 cfg["serviceWorker"] = ""; cfg["ensureCrossOriginIsolationHeaders"] = False
 html = re.sub(r"const GODOT_CONFIG = \{.*?\};", "const GODOT_CONFIG = " + json.dumps(cfg, separators=(",", ":"), ensure_ascii=False) + ";", html)
 html = re.sub(r"window\.SBQ_GZ_SIZES = \{.*?\};", "window.SBQ_GZ_SIZES = {'index.wasm.gz': %d};" % gz, html)
 html = html.replace("<title>三病区</title>", "<title>脑雾 · 试玩版</title>").replace('content="三病区"', 'content="脑雾"')
-html = html.replace("index.js?v=sbq2", "index.js?v=nw%d" % pck).replace("三病区", "脑雾")
+html = html.replace("index.js?v=sbq2", "index.js?v=nw" + ver).replace("三病区", "脑雾")
 (out / "index.html").write_text(html, encoding="utf-8")
 (out / "index.js").write_text((tpl / "index.js").read_text(encoding="utf-8"), encoding="utf-8")
 for f in ("index.service.worker.js", "index.offline.html"):
