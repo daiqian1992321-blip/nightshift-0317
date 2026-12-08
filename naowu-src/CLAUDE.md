@@ -37,13 +37,13 @@ python3 naowu-src/tools/web_post.py .               # 必跑：沿用《三病�
 - 背景音乐：Jack 选定 Freesound 467026（CC0），`audio/bgm_main.ogg` 已接入。台账已重传（NW-B01、NW-D01–D11）。等 Jack 两版都玩后决定是否替换 naowu/。
 - 启动场景和 exclude_filter 已恢复为原版（exclude 额外排除了存档的样板文件）。
 
-## 界面视觉基准（2026-12-08 进行中）
-- Jack 下达：原版 P1 第二项改进，只做界面和交互反馈，不改剧情、谜题、场景美术；可与声音改进并行。`naowu/` 不动。
-- 盘点：`design/ui_inventory.md`（18 项界面 + 10 项交互反馈，标了占位/正式/缺）。
-- 基准页（纯网页，不是 Godot 包）：源 `tools/ui_bench/index.html`，打包 `python3 naowu-src/tools/ui_bench/build.py . <字体包目录>` → 仓库根 `naowu-ui/`，https://daiqian1992321-blip.github.io/nightshift-0317/naowu-ui/ 。网址 `#A1`…`#B8`、`#01` 直达某方向某画面。
-- 字体包（都是 SIL OFL）：`npm pack @fontsource/noto-sans-sc @fontsource/noto-serif-sc lxgw-wenkai-webfont` 解压到 `<目录>/fs_noto-sans-sc/package`、`fs_noto-serif-sc/package`、`lx/package`；build.py 只拷页面用到的分片。容器里 apt 装 fonts-noto-cjk 曾卡住，这条路不需要它。
-- 两套方向：A 档案纸质感（纸纹、撕边、胶带、铅笔圈、手写批注=霞鹜文楷、红印章）；B 冷金属仪器感（拉丝钢板、螺钉、指示灯、冷光读数、准星、快门转场）。声音全部 WebAudio 程序合成。都不晃镜头。
-- 下一步：等 Jack 选方向 → 写界面素材 GPT 提示词 → 接入 Godot → 把这一套写成“资产基准”记进本文件。
+## 界面分工（Jack 2026-12-08 定，长期有效）
+- **GPT 负责**：界面视觉风格、配色、界面视觉稿、界面素材出图。
+- **Claude 负责**：界面元素清单、尺寸与状态规格、接入游戏、交互反馈手感。程序效果只用来实现 GPT 定好的视觉，不再用程序自己定界面风格。
+- 交给 GPT 的输入：Drive“脑雾/UI设计输入”（文件夹 ID 1ow6rOf4SyhQ4FQ9kqohSCEdD4W3B_WqA）：6 张原版 P1 手机横屏截图（1688×780，游戏画面 1386×780 居中、左右黑边是真机实际效果）+ Google 表格“界面元素清单”（42 项：用途、位置、状态、建议尺寸、占位/正式）。仓库副本 `design/ui_elements.md`；截图脚本 `tests/ui_input_shots.gd`（`xvfb-run -a $GODOT --path naowu-src --resolution 1688x780 -s tests/ui_input_shots.gd -- --test`，图在 user://ui_shots/）。上传 PNG 到 Drive 要设 disableConversionToGoogleType，否则会被转成文档。
+- 早先的盘点 `design/ui_inventory.md` 仍可参考。
+- `naowu-ui/`（程序做的 A 档案纸 / B 冷金属两套基准页）**已停止**，仅存档，不再修改，也不作为风格依据。源 `tools/ui_bench/`。
+- 下一步：等 GPT 出界面视觉稿 → Jack 定稿 → Claude 按清单验收尺寸/状态、接入、调手感，写成“资产基准”记进本文件。
 
 ## ⚠️ 序章样板已取消（2026-12-08）
 - 2026-12-08 Jack 实机试玩结论：序章样板整体不如重设计前的 P1，样板取消。《脑雾》P1 体验重设计方案 v0.2 已标注暂停，不再作为施工依据。
