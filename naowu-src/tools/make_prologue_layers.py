@@ -63,3 +63,18 @@ def cutout(src, poly, box, name, feather=1.2):
 cutout(A/"bg/bg_pod_inside.jpg", [(1752,436),(1790,436),(1788,560),(1792,600),(1790,700),(1776,752),(1744,757),(1722,722),(1720,600),(1740,560),(1750,540)], (1700,430,1800,770), "lever_cut.png")
 cutout(A/"bg/bg_pod_inside.jpg", [(958,958),(968,940),(1020,928),(1078,924),(1086,1000),(1035,1014),(963,1003)], (950,918,1092,1020), "buckle_cut.png")
 print("ok", sorted(x.name for x in O.iterdir()))
+
+# ---- 正式 N1：左腕机械扣。切出锁止块（可沿钢索后退）和卡舌（拖动时晃）
+SRC = O / "src"
+if (SRC / "N1.jpg").exists():
+    im = Image.open(SRC / "N1.jpg").convert("RGB")
+    BLOCK = [(876,452),(962,428),(1046,468),(1056,560),(1004,614),(902,594),(872,522)]
+    TONGUE = [(596,452),(838,246),(992,300),(992,364),(762,582),(578,500)]
+    m = Image.new("L", im.size, 0); ImageDraw.Draw(m).polygon(BLOCK, fill=255)
+    big = m.filter(ImageFilter.MaxFilter(9))
+    base = cv2.inpaint(np.array(im)[:, :, ::-1], np.array(big), 7, cv2.INPAINT_TELEA)[:, :, ::-1]
+    Image.fromarray(base.copy()).save(O / "n1.jpg", quality=90)
+    for poly, name in [(BLOCK, "n1_block.png"), (TONGUE, "n1_tongue.png")]:
+        mm = Image.new("L", im.size, 0); ImageDraw.Draw(mm).polygon(poly, fill=255)
+        c = im.copy(); c.putalpha(mm.filter(ImageFilter.GaussianBlur(1.2))); c.save(O / name)
+    print("N1 ok")

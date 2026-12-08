@@ -58,9 +58,10 @@ const N_STRAP := 18
 
 # 特写：左腕
 var cu_tongue: Sprite2D
-var cu_block: Polygon2D
+var cu_block: Node2D
 var cu_cable: Line2D
-const TONGUE_PIVOT := Vector2(690, 420)
+var has_n1 := false
+var TONGUE_PIVOT := Vector2(690, 420)
 # 特写：释放杆（伸手）
 var reach_hand: Polygon2D
 # 实验舱室
@@ -439,7 +440,7 @@ func _build_pod() -> void:
 	cable_r = _cable([PIVOT + Vector2(10, 6), Vector2(1830, 560), Vector2(1866, 820), Vector2(1900, 1090)])
 	near.add_child(cable_r)
 	# 左侧钢索：从左腕机械扣沿舱沿出画面
-	near.add_child(_cable([Vector2(372, 842), Vector2(330, 930), Vector2(300, 1000), Vector2(282, 1090)]))
+	near.add_child(_cable([Vector2(372, 842), Vector2(440, 890), Vector2(520, 965), Vector2(560, 1090)]))
 	# 锁止块（很小，拉杆时能看到它后退）
 	cuff_block = _box(Vector2(352, 822), Vector2(22, 18))
 	near.add_child(cuff_block)
@@ -733,29 +734,43 @@ func _vibrate(ms: int) -> void:
 # ================================================================ 特写：左腕机械扣（N1）
 
 func _build_cuff() -> void:
-	var root := _new_shot("cuff", art("res://art/pro/n1", "res://art/pro/cuff_ph"))
+	has_n1 = tex("res://art/pro/n1") != null
+	if has_n1:
+		TONGUE_PIVOT = Vector2(600, 470)
+	_new_shot("cuff", art("res://art/pro/n1", "res://art/pro/cuff_ph"))
 	var far := layer("cuff", "far")
-	# 占位图上画出结构：卡舌、锁止块、滑槽、钢索（正式 N1 到位后改为切图）
+	if has_n1:
+		# 正式 N1：锁止块、卡舌是从原图切出的独立图层；钢索画在原图里，这里只留一条看不见的线做点击区
+		cu_cable = Line2D.new(); cu_cable.width = 0.0
+		cu_cable.points = PackedVector2Array([Vector2(1040, 560), Vector2(1270, 690), Vector2(1540, 870), Vector2(1920, 1010)])
+		far.add_child(cu_cable)
+		cu_block = Sprite2D.new(); cu_block.centered = false; cu_block.texture = tex("res://art/pro/n1_block")
+		far.add_child(cu_block)
+		cu_tongue = Sprite2D.new(); cu_tongue.centered = false; cu_tongue.texture = tex("res://art/pro/n1_tongue")
+		cu_tongue.position = TONGUE_PIVOT; cu_tongue.offset = -TONGUE_PIVOT
+		far.add_child(cu_tongue)
+		return
+	# 占位图上画出结构：卡舌、锁止块、滑槽、钢索
 	var rail := _box(Vector2(905, 360), Vector2(160, 26)); rail.color = Color(0.22, 0.23, 0.24); far.add_child(rail)
 	cu_cable = _cable([Vector2(990, 330), Vector2(1250, 470), Vector2(1600, 700), Vector2(1960, 960)])
 	cu_cable.width = 16; far.add_child(cu_cable)
-	cu_block = _box(Vector2(905, 285), Vector2(90, 80)); cu_block.color = Color(0.48, 0.5, 0.52); far.add_child(cu_block)
-	var bh := _box(Vector2(912, 290), Vector2(76, 10)); bh.color = Color(0.78, 0.8, 0.82, 0.6); cu_block.add_child(bh)
+	var blk := _box(Vector2(905, 285), Vector2(90, 80)); blk.color = Color(0.48, 0.5, 0.52); far.add_child(blk)
+	cu_block = blk
 	cu_tongue = Sprite2D.new()
 	var at := AtlasTexture.new(); at.atlas = far.get_child(0).texture; at.region = Rect2(660, 200, 260, 230)
 	cu_tongue.texture = at; cu_tongue.centered = false
 	cu_tongue.offset = Vector2(660, 200) - TONGUE_PIVOT; cu_tongue.position = TONGUE_PIVOT
 	far.add_child(cu_tongue)
-	var edge := Line2D.new(); edge.width = 4; edge.default_color = Color(0.85, 0.87, 0.88, 0.35); edge.closed = true
-	edge.points = PackedVector2Array([Vector2(675, 215), Vector2(915, 215), Vector2(915, 415), Vector2(675, 415)])
-	far.add_child(edge)
 
 func cu_state_unlocked() -> void:
-	cu_block.position = Vector2(70, 32)
+	cu_block.position = Vector2(58, 27)
 	cu_tongue.rotation = -0.32
 
+func tongue_rect() -> Rect2:
+	return Rect2(570, 240, 430, 350) if has_n1 else Rect2(640, 180, 320, 280)
+
 func cuff_grab(p: Vector2) -> String:
-	if Rect2(640, 180, 320, 280).has_point(p):
+	if tongue_rect().has_point(p):
 		return "tongue"
 	return ""
 
@@ -788,7 +803,8 @@ func cuff_tap(p: Vector2) -> bool:
 	for i in pts.size() - 1:
 		if Geometry2D.get_closest_point_to_segment(p, pts[i], pts[i + 1]).distance_to(p) < 60.0:
 			on_cable = true
-	if on_cable or Rect2(890, 270, 130, 120).has_point(p):
+	var block_r := Rect2(870, 425, 190, 195) if has_n1 else Rect2(890, 270, 130, 120)
+	if on_cable or block_r.has_point(p):
 		ev("follow_cable")
 		await pull()
 		var path := [Vector2(360, 860), Vector2(300, 1000), Vector2(1600, 900), Vector2(1840, 640), Vector2(1760, 520)]

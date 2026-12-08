@@ -72,7 +72,7 @@ func run() -> void:
 	ok(P.shot == "cuff", "点左腕进机械扣特写")
 	await drag([Vector2(790, 330), Vector2(790, 160)])
 	ok(P.rec.n.get("tongue", 0) == 1 and not P.st.unlocked, "拖卡舌拖不动")
-	await tap(Vector2(1400, 580))
+	await tap(Vector2(1400, 777))
 	ok(P.shot == "pod" and P.st.lever_seen, "点钢索：回到舱内并顺着钢索看到释放杆")
 	# 约束带：随便拖到别处 → 落回原处
 	await drag([at("pod", "near", P.BUCKLE_REST), at("pod", "near", Vector2(1450, 420))])
