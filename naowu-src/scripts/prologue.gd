@@ -5,7 +5,7 @@ extends Node2D
 
 const VW := 1920.0
 const VH := 1080.0
-const TAP_NUDGE := true          # 点空处镜头轻偏约 1°（待实测后定）
+const TAP_NUDGE := false         # 点空处镜头轻偏：Jack 盲测嫌晃，关掉，改用落点圈反馈
 
 # ---------------------------------------------------------------- 状态
 var fast := false                # 自动测试：所有演出时长压到 0
@@ -28,6 +28,7 @@ var shots := {}                  # id → Node2D
 var layers := {}                 # id → {far, near}
 var look := Vector2.ZERO         # 视线偏移（-1..1）
 var nudge := Vector2.ZERO
+var jolt := Vector2.ZERO                  # 挣一下时近景层的短促一顿
 var sub_label: Label
 var sys_label: Label
 var back_zone: Control
@@ -172,7 +173,7 @@ func summary() -> String:
 		"独白 一级%s 二级%s 三级%s（%s）" % [n.get("hint1", 0), n.get("hint2", 0), n.get("hint3", 0), "开" if hints_on else "关"],
 		"出舱后查看顺序：" + " → ".join(order),
 		"撕标签 %s · 回看99 %d 次" % ["全部撕下" if st.peeled else ("撕了一部分" if st.peel > 0.02 else "没撕"), n.get("term", 0)],
-		"记忆侵入后：舱附近点了 %d 次，停留 %ss" % [n.get("ghost_taps", 0), n.get("ghost_dwell", "-")],
+		("记忆侵入 出现了 · 之后舱附近点了 %d 次，停留 %ss" % [n.get("ghost_taps", 0), n.get("ghost_dwell", "-")]) if st.intrusion >= 1 else "记忆侵入 没出现",
 		"总时长 %ss" % snappedf((Time.get_ticks_msec() - t_wake) / 1000.0, 1),
 	]
 	return "\n".join(lines)
@@ -256,19 +257,19 @@ func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	# 视线：拖动转动 + 呼吸般的极轻漂移 + 点空处的轻偏（慢慢回中）
 	nudge = nudge.lerp(Vector2.ZERO, min(1.0, delta * 1.5))
-	var drift := Vector2(sin(t * 0.37) * 0.06, sin(t * 0.53) * 0.05) * (0.0 if fx_low else 1.0)
+	var drift := Vector2.ZERO                      # 呼吸式漂移已去掉（盲测：镜头晃动太多）
 	var v := look + nudge + drift
 	var L: Dictionary = layers.get(shot, {})
 	if L.has("far"):
 		var k := 0.0 if fx_low else 1.0
-		L.far.position = -v * Vector2(26, 12) * k
-		L.near.position = -v * Vector2(68, 30) * k
+		L.far.position = -v * Vector2(14, 6) * k        # 拖动转头的幅度减半
+		L.near.position = -v * Vector2(36, 16) * k + jolt
 	# 紧张度 → 呼吸
 	tension = max(0.0, tension - delta * 0.06)
 	if breath.stream != null and breath.playing:
-		var base := -34.0 if st.out else -20.0
-		breath.volume_db = lerp(breath.volume_db, base + tension * 12.0, delta * 2.0)
-		breath.pitch_scale = lerp(breath.pitch_scale, 0.92 + tension * 0.3, delta * 2.0)
+		# 平时几乎听不到，只有紧张（挣扎、惊吓）时才浮上来；不再变调
+		var base := -60.0 if st.out else -46.0
+		breath.volume_db = lerp(breath.volume_db, base + clamp(tension * 1.4, 0.0, 1.0) * 22.0, delta * 1.5)
 	# 拖动声随速度
 	drag_speed = lerp(drag_speed, 0.0, min(1.0, delta * 8.0))
 	_set_loop_level(strap_snd, drag_speed if drag_kind == "strap" else 0.0, -26.0, 0.0)
@@ -693,6 +694,19 @@ func pod_tap(p: Vector2) -> bool:
 		if not st.hooked and Rect2(1660, 400, 190, 420).has_point(q):
 			push("lever_cu", _rect_on_canvas("pod", Rect2(853, 150, 1067, 600)))
 			return true
+		if not st.hooked and _near_strap(q):
+			# 点一下约束带：扣头跳一下、碰响，暗示它是能拿起来的
+			var tw := create_tween()
+			tw.tween_property(buckle, "position", BUCKLE_REST + Vector2(0, -14), 0.08)
+			tw.tween_property(buckle, "position", BUCKLE_REST, 0.2).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			sfx(["sfx_buckle_clink", "sfx_key_press"], -8.0, 0.1)
+			ev("strap_tap")
+			return true
+		if st.hooked and Rect2(1600, 380, 300, 520).has_point(q):
+			sfx(["sfx_lever_creak"], -16.0, 0.1, 0.0, 0.25)
+			return true
+		_tug()
+		return true
 	else:
 		if Rect2(380, 200, 1100, 520).has_point(f) or Rect2(1240, 330, 230, 460).has_point(f):
 			_exit_pod()
@@ -865,7 +879,7 @@ func _reach() -> void:
 	var n := cnt("reach"); ev("reach")
 	st.lever_seen = true; first("lever_seen")
 	tension = min(1.0, tension + 0.2)
-	sfx(["sfx_strain", "sfx_breath"], -10.0, 0.05, 0.0, 0.9)
+	sfx(["sfx_strain", "sfx_strap_drag"], -16.0, 0.08, randf() * 6.0, 0.45)   # 伸手：布料摩擦，不再每次喘一口
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(reach_hand, "position", hand_reach, dur(0.7))
 	tw.parallel().tween_property(shots.lever_cu, "position", Vector2(-40, -10), dur(0.7))
@@ -917,7 +931,6 @@ func _enter_lab() -> void:
 	if hum_player.stream != null and not fast:
 		hum_player.volume_db = -18.0; hum_player.play()
 	var tw := create_tween()
-	tw.tween_property(breath, "volume_db", -36.0, dur(6.0))
 
 func lab_tap(p: Vector2) -> bool:
 	var q := to_layer("lab", "near", p)
@@ -1275,7 +1288,7 @@ func start() -> void:
 		tinn.volume_db = -18.0; tinn.play()
 		create_tween().tween_property(tinn, "volume_db", -60.0, 10.0).finished.connect(tinn.stop)
 	if breath.stream != null:
-		breath.volume_db = -26.0; play_loop(breath)
+		breath.volume_db = -34.0; play_loop(breath)
 	create_tween().tween_property(_lp, "cutoff_hz", 20000.0, 10.0).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	var ghost_img := Sprite2D.new(); ghost_img.centered = false; ghost_img.texture = tex("res://art/bg/bg_pod_inside")
 	ghost_img.scale = Vector2(VW, VH) / ghost_img.texture.get_size() * 1.07
@@ -1359,6 +1372,7 @@ func down(p: Vector2) -> void:
 		st.intrusion = 3
 		_ghost_gone()
 	press = true; press_pos = p; last_pos = p; moved = 0.0; press_ms = Time.get_ticks_msec()
+	_ripple(p)
 	drag_kind = ""
 	match shot:
 		"pod": drag_kind = pod_grab(p)
@@ -1404,6 +1418,34 @@ func up(p: Vector2) -> void:
 		"peel": plate_release()
 	if is_tap and not busy:
 		await tap(p)
+
+func _ripple(p: Vector2) -> void:
+	## 每次按下都有落点反馈：一圈淡淡的光圈扩开再消失
+	if ui == null or fast:
+		return
+	var r := Line2D.new(); r.width = 3; r.closed = true; r.default_color = Color(0.85, 0.9, 0.88, 0.55)
+	r.points = _circle(Vector2.ZERO, 22, 28); r.position = p; ui.add_child(r)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(r, "scale", Vector2(2.2, 2.2), 0.35).set_ease(Tween.EASE_OUT)
+	tw.tween_property(r, "modulate:a", 0.0, 0.35)
+	tw.chain().tween_callback(r.queue_free)
+
+func _near_strap(q: Vector2) -> bool:
+	if q.distance_to(buckle.position) < 95.0:
+		return true
+	for sp in strap_pts:
+		if q.distance_to(sp) < 50.0:
+			return true
+	return false
+
+func _tug() -> void:
+	## 还被扣着时点远处：身体往前一挣被扣住——手腕一顿、扣环轻响
+	cnt("tug"); tension = min(1.0, tension + 0.08)
+	sfx(["sfx_tongue_stuck", "sfx_breaker"], -16.0, 0.12, 0.0, 0.25)
+	_vibrate(15)
+	var tw := create_tween()
+	tw.tween_property(self, "jolt", Vector2(0, 5), 0.05)
+	tw.tween_property(self, "jolt", Vector2.ZERO, 0.16)
 
 func tap(p: Vector2) -> void:
 	if sub_label.modulate.a > 0.5 and Rect2(200, 900, 1520, 160).has_point(p):

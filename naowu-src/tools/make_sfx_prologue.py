@@ -8,7 +8,7 @@ SR = 44100
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
 # 名字: (源文件关键词, 起, 止, 峰值dB, 循环, 淡入, 淡出)
 CLIPS = {
- "sfx_breath":       ("frightened-breathing", 1.0, 16.5, -3, True, 0, 0),
+ "sfx_breath":       ("frightened-breathing", 6.5, 16.6, -3, True, 0, 0),
  "sfx_tinnitus":     ("tinnitus", 2.0, 10.0, -14, True, 0, 0),
  "sfx_cool_tick":    ("clicking-engine-cooldown", 0.0, 60.0, -3, False, 0, 0.5),
  "sfx_tongue_stuck": ("latch-metallic", 0.0, 1.4, -2, False, 0, 0.4),
