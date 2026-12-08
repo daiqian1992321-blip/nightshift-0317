@@ -19,6 +19,10 @@ CLIPS = {
  "sfx_breaker":      ("breaker-switch-45684", 0.0, 0.6, -2, False, 0, 0.08),
  "sfx_breaker_trip": ("short-circuit-154595", 0.0, 1.8, -2, False, 0, 0.5),
  "sfx_relay_unlock": ("voltage-stabilizer-power-on-sequence-360423", 0.0, 6.0, -1, False, 0, 0.3),
+ "sfx_lever":        ("metal-lever-1-106665", 0.0, 0.69, -1, False, 0, 0.05),
+ "sfx_card_ok":      ("keycard-accept-410380", 0.0, 1.2, -4, False, 0, 0.2),
+ "sfx_rain_noise":   ("heavy-rain-white-noise-159772", 20.0, 40.0, -3, True, 0, 0),
+ "sfx_fog_drone":    ("dark-drone-ambient-66071", 2.0, 22.0, -2, True, 0, 0),
  "sfx_memory_in":    ("cinematic-whoosh-reverse-161307", 2.8, 5.85, -3, False, 0.3, 0.1),
 }
 def load(p):

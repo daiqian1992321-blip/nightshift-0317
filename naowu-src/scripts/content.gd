@@ -455,7 +455,7 @@ func on_drag(room: String, id: String, d: Vector2) -> void:
 		# A01 出舱
 		G.block(true)
 		G.S.out = true
-		G.sfx("sfx_breaker", -2.0)        # 暂代：拉杆+机械扣（sfx_lever 到位后换）
+		G.sfx("sfx_lever")
 		clue("C-002")
 		await G.wait(0.3)
 		G.block(false)
@@ -474,9 +474,11 @@ func on_hold_start(room: String, id: String) -> void:
 	if room == "obs" and id == "monitor" and G.fog_enabled:
 		fog_fx = {}
 		G.fog_holding = true
+		G.ambience("sfx_fog_drone", -8.0)       # 雾视：低频压过底噪
 
 func on_hold_end(room: String, id: String) -> void:
 	G.fog_holding = false
+	room_ambience(G.room)
 	if room != "obs" or fog_fx.has("full"):
 		return
 	var lines := []
