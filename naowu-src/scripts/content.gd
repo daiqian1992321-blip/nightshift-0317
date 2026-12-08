@@ -139,7 +139,7 @@ func room_ambience(id: String) -> void:
 		_:
 			pass                             # 特写画面沿用所在房间的底噪
 	if G.S.get("out", false):
-		G.bgm(BGM)
+		G.bgm(BGM, -22.0)
 	# 音乐：闪回里淡出；撕开铭牌后再进观察室（窗里的人影之前）先静下来
 	var quiet: bool = id in ["flash", "cu_refl"] or (id == "obs" and G.S.peeled and not G.S.sil)
 	G.music(not quiet, 1.0 if quiet else 3.0)

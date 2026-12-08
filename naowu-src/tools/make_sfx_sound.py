@@ -86,3 +86,17 @@ save(r4, "sfx_frag_m04", -6)
 # M-06 江边码头的雨：白噪音机里的雨声涨上来，变成真的雨
 r6 = fade(fit(A("sfx_rain_noise", "lowpass=f=6000,aecho=0.8:0.6:60:0.2"), 5.0), 0.8, 2.5)
 save(r6, "sfx_frag_m06", -4)
+
+# ---------------- 背景音乐（Jack 2026-12-08 选定：Freesound 467026 Resaural “Ominous and Deep Ambience”，CC0）
+# 立体声保留；首尾 3 秒交叉淡化成无缝循环；音量在游戏里再压低（content.gd BGM -24dB）
+bg = [f for f in raw.iterdir() if "467026" in f.name]
+if bg:
+    st = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(bg[0]), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"],
+                                      capture_output=True, check=True).stdout, dtype=np.float32).reshape(-1, 2).copy()
+    st = st[: int(65.5 * SR)]
+    n = 3 * SR; t = np.linspace(0, 1, n)[:, None]
+    st = np.concatenate([st[:n] * np.sqrt(t) + st[-n:] * np.sqrt(1 - t), st[n:-n]])
+    st = st / np.max(np.abs(st)) * db(-3)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
+                    "-c:a", "libvorbis", "-q:a", "3", str(aud / "bgm_main.ogg")], input=st.astype(np.float32).tobytes(), check=True)
+    print("ok bgm_main %.1fs" % (len(st) / SR))
