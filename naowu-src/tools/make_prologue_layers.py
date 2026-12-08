@@ -8,6 +8,11 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 R = Path(sys.argv[1]); A = R / "art"; O = A / "pro"; O.mkdir(exist_ok=True)
 
+def clear_rgb(c):
+    """全透明处的颜色清零：PNG 和导入后的贴图都小很多"""
+    a = np.array(c); a[a[..., 3] == 0, :3] = 0
+    return Image.fromarray(a)
+
 def layers(src, polys, name, erase=(), feather=5, grow=14, donor=None):
     im = Image.open(src).convert("RGB")
     m = Image.new("L", im.size, 0); d = ImageDraw.Draw(m)
@@ -83,7 +88,7 @@ if (SRC / "N1.jpg").exists():
     Image.fromarray(base.copy()).save(O / "n1.jpg", quality=90)
     for poly, name in [(BLOCK, "n1_block.png"), (TONGUE, "n1_tongue.png")]:
         mm = Image.new("L", im.size, 0); ImageDraw.Draw(mm).polygon(poly, fill=255)
-        c = im.copy(); c.putalpha(mm.filter(ImageFilter.GaussianBlur(1.2))); c.save(O / name)
+        c = im.copy(); c.putalpha(mm.filter(ImageFilter.GaussianBlur(1.2))); clear_rgb(c).save(O / name)
     print("N1 ok")
 
 # ---- 正式 N2：释放杆特写。右手切成独立图层（伸手、发抖），原位置修补
@@ -94,7 +99,7 @@ if (SRC / "N2.jpg").exists():
     big = m.filter(ImageFilter.MaxFilter(25))
     base = cv2.inpaint(np.array(im)[:, :, ::-1], np.array(big), 15, cv2.INPAINT_TELEA)[:, :, ::-1]
     Image.fromarray(base.copy()).save(O / "n2.jpg", quality=90)
-    c = im.copy(); c.putalpha(m.filter(ImageFilter.GaussianBlur(3))); c.save(O / "n2_hand.png")
+    c = im.copy(); c.putalpha(m.filter(ImageFilter.GaussianBlur(3))); clear_rgb(c).save(O / "n2_hand.png")
     print("N2 ok")
 
 # ---- 正式 N4：右腕约束带 + 钩形扣头。灰底抠透明；带身切一段做可平铺纹理，扣头单独切出
