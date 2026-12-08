@@ -29,6 +29,14 @@ python3 naowu-src/tools/web_post.py .               # 必跑：沿用《三病�
 占位图：`python3 naowu-src/tools/make_placeholders.py naowu-src`（只生成还没有正式图的；正式图用 .jpg 同名放入即优先生效）。
 测试：`tests/walkthrough.gd`（雾视开、雾视关两条通关路径，错误操作、存档读档）。
 
+## 声音改进（2026-12-08 进行中）
+- Jack 下达：只改声音，不改玩法、画面、文字。发布到 `naowu-sound/`（https://daiqian1992321-blip.github.io/nightshift-0317/naowu-sound/ ），`naowu/` 原版不动，Jack 两个都玩后决定是否替换。
+- 盘点与每条声音的来源/理由：`design/sound_inventory.md`。新环境底噪、门声、碎片音由 `tools/make_sfx_sound.py audio <Freesound 原始文件目录>` 从已入库素材二次加工。
+- 代码：`C.room_ambience`（每房间一条）、`C.door_sfx(from,to)`、`C.fragment_sfx(id)`；`G` 新增 Amb/Music 两条总线、`bgm()`、`music(on)`、`memory_mix(on)`、`bus_fade()`。冒烟测试 `tests/sound_smoke.gd`（非快速模式调一遍所有声音）。
+- 构建：`build_web.sh naowu-src naowu-sound tests/walkthrough.gd` 然后 `web_post.py . naowu-sound`。
+- 背景音乐：候选 Freesound 467026（推荐）/ 534018 / Pixabay 588593，等 Jack 选定后放 `audio/bgm_main.ogg`（缺文件就没有音乐）。
+- 启动场景和 exclude_filter 已恢复为原版（exclude 额外排除了存档的样板文件）。
+
 ## ⚠️ 序章样板已取消（2026-12-08）
 - 2026-12-08 Jack 实机试玩结论：序章样板整体不如重设计前的 P1，样板取消。《脑雾》P1 体验重设计方案 v0.2 已标注暂停，不再作为施工依据。
 - 后续以 `naowu/`（原版 P1，线上 https://daiqian1992321-blip.github.io/nightshift-0317/naowu/ ）为基础逐项改进；第一项（先改声音）等 Jack 确认后另行下达，在那之前不做任何改进。
