@@ -56,5 +56,6 @@ python3 naowu-src/tools/web_post.py .               # 必跑：沿用《三病�
 - [x] 第一批 6 张
 - [x] 第二批 6 张入库（倒影图由正面按键图左右镜像+压暗做成；M-05 图镜像后划火柴的是左手，戒指在另一只手上，台词已同步）
 - [x] 第三到五批入库（2026-12-08）：道具图标、bg_obs_sil、sp_obs_river、cu_nameplate_peeled、bg_dorm_d2_turn、cu_locker_open、cu_keypad、bg_corridor_power、ui_title、fr_m02、ui_wall_bg、cu_panel（“断”由引擎把该格上下翻转画出，b5 第 5 张机位不同没用）、bg_end
-- [ ] 音效（Pixabay 在 Jack 的内置浏览器能打开、条目页有 cdn 直链，但容器连不上 cdn；连续搜索会触发 Cloudflare 429，要放慢）：清单 design/audio_download_list.md 已放 Drive，等 Jack 下载到“待导入/音效”、配音（母亲语音、“07号，放松”）
+- [x] 音效 12 条入库（2026-12-08）：Jack 下到 ~/Downloads，`tools/make_sfx.py <原始目录> audio` 剪成 ogg；引擎 `G.sfx()` / `G.ambience()`，缺文件自动静音。还缺：sfx_lever（暂用 sfx_breaker）、sfx_card_ok、sfx_rain_noise（宿舍暂用电流嗡声）、sfx_fog_drone；链接见 design/sfx_links.md 第 5/8/14/15 条。
+- [ ] （旧记录）音效（Pixabay 在 Jack 的内置浏览器能打开、条目页有 cdn 直链，但容器连不上 cdn；连续搜索会触发 Cloudflare 429，要放慢）：清单 design/audio_download_list.md 已放 Drive，等 Jack 下载到“待导入/音效”、配音（母亲语音、“07号，放松”）
 - [ ] Jack iPhone 试玩，按 P1 试玩验收表验收；雾视留/砍

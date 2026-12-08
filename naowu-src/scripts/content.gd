@@ -107,6 +107,27 @@ func item_icon(id: String) -> String:
 func room_bg(id: String) -> String:
 	return ROOMS[id].bg
 
+func is_main_room(id: String) -> bool:
+	return id in ["lab", "obs", "corridor", "dorm", "power"]
+
+func room_ambience(id: String) -> void:
+	## 每个房间的环境底噪（缺的音效先用电流嗡声顶上）
+	match id:
+		"pod_in":
+			if not G.S.get("out", false):
+				return                       # 开场由 start() 自己安排
+			G.ambience("sfx_red_hum", -14.0)
+		"flash", "cu_refl":
+			G.ambience("", 0.0)              # 闪回里突然安静
+		"dorm":
+			# 白噪音机在放雨声；M-06 之后雨声停了
+			if not G.S.frags.has("M-06") and G._snd("sfx_rain_noise", true) != null:
+				G.ambience("sfx_rain_noise", -12.0)
+			else:
+				G.ambience("sfx_red_hum", -14.0)
+		_:
+			G.ambience("sfx_red_hum", -14.0)
+
 func room_back(id: String) -> String:
 	return ROOMS[id].back if ROOMS.has(id) else ""
 
@@ -159,7 +180,15 @@ func start() -> void:
 		var lines := ["（呼吸机的声音。一下，一下。）", "（远处一声闷响，隔着两层楼传下来。）", "（机器停了。）",
 			"对齐程序　自动模式", "转录进度　97%", "98%", "99%"]
 		var y := 300
+		G.ambience("sfx_ventilator", -8.0)
+		var li := 0
 		for l in lines:
+			if li == 1:
+				G.sfx("sfx_thump_far", -2.0)
+			elif li == 2:
+				G.ambience("", 0.0)
+				G.sfx("sfx_machine_stop", -6.0)
+			li += 1
 			var lab: Label = G.make_label(l, Vector2(0, y), Vector2(1920, 70), 44 if l.begins_with("（") else 52, Color(0.75, 0.8, 0.78))
 			lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			r.add_child(lab)
@@ -357,6 +386,7 @@ func on_tap(room: String, id: String) -> void:
 			if not G.S.frags.has("M-06"):
 				await G.say("白噪音机，还在放雨声。")
 				await G.fragment("M-06", FRAGS["M-06"].img, FRAGS["M-06"].lines, ["……雨声停了。"])
+				room_ambience("dorm")
 			else:
 				await G.say("白噪音机不响了。")
 		["dorm", "door"]:
@@ -425,6 +455,7 @@ func on_drag(room: String, id: String, d: Vector2) -> void:
 		# A01 出舱
 		G.block(true)
 		G.S.out = true
+		G.sfx("sfx_breaker", -2.0)        # 暂代：拉杆+机械扣（sfx_lever 到位后换）
 		clue("C-002")
 		await G.wait(0.3)
 		G.block(false)
@@ -434,6 +465,7 @@ func on_drag(room: String, id: String, d: Vector2) -> void:
 	elif room == "cu_plate" and id == "label" and not G.S.peeled:
 		# A17 撕开铭牌
 		G.S.peeled = true
+		G.sfx("sfx_tape_peel")
 		clue("C-010")
 		G.goto("cu_plate", false)
 		await G.says(["纪衡。我不认识这个人。", "……我应该不认识。"])
@@ -522,6 +554,7 @@ func use_item(room: String, item: String, target: String) -> bool:
 	if room == "corridor" and target == "power_door" and item == "keycard":
 		# A1A
 		G.S.power_door = true
+		G.sfx("sfx_card_ok")
 		await G.say("嘀。门开了。")
 		G.goto("power")
 		return true
@@ -562,6 +595,7 @@ func on_panel(room: String, target: String, kind: String, answer: String) -> voi
 				# A14
 				G.S.locker_open = true
 				G.close_ui()
+				G.sfx("sfx_locker_open")
 				for it in ["phone", "glasses", "keys", "badge"]:
 					G.give(it)
 				clue("C-015")
@@ -617,6 +651,7 @@ func _breaker(a: String) -> void:
 	var st: Array = G.S.breaker
 	var step: int = G.S.bstep
 	if step < BREAKER_SEQ.size() and a == BREAKER_SEQ[step]:
+		G.sfx("sfx_breaker" if a.begins_with("Q") else "sfx_key_press")
 		if a.begins_with("Q"):
 			var i := int(a.substr(1)) - 1
 			st[i] = not st[i]
@@ -625,10 +660,12 @@ func _breaker(a: String) -> void:
 			# A1C B3 大门有电
 			G.S.power = true
 			G.close_ui()
+			G.sfx("sfx_relay_unlock")
 			await G.says(["……嗡。", "走廊那头，好像有什么亮了。"])
 			return
 		G.open_breaker(st, BREAKER_LABELS)
 	else:
+		G.sfx("sfx_breaker_trip")
 		G.S.breaker = BREAKER_INIT.duplicate()
 		G.S.bstep = 0
 		G.open_breaker(G.S.breaker, BREAKER_LABELS)

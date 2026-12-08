@@ -309,6 +309,60 @@ func show_end(lines: Array) -> void:
 
 # ================================================================ 流程
 
+# ================================================================ 声音
+
+var _amb: AudioStreamPlayer
+var _amb_name := ""
+var _sfx_pool: Array = []
+var _snd_cache := {}
+
+func _snd(name: String, loop := false) -> AudioStream:
+	## 读 res://audio/<name>.ogg；还没有这条音效就返回 null（游戏照常进行，只是没声）
+	var key := name + ("#loop" if loop else "")
+	if _snd_cache.has(key):
+		return _snd_cache[key]
+	var path := "res://audio/%s.ogg" % name
+	var st: AudioStream = null
+	if ResourceLoader.exists(path):
+		st = load(path)
+		if loop and st is AudioStreamOggVorbis:
+			st = st.duplicate()
+			st.loop = true
+	_snd_cache[key] = st
+	return st
+
+func sfx(name: String, db := 0.0) -> void:
+	if fast:
+		return
+	var st := _snd(name)
+	if st == null:
+		return
+	var p: AudioStreamPlayer = null
+	for q in _sfx_pool:
+		if not q.playing:
+			p = q; break
+	if p == null:
+		p = AudioStreamPlayer.new(); add_child(p); _sfx_pool.append(p)
+	p.stream = st; p.volume_db = db; p.play()
+
+func ambience(name: String, db := -12.0) -> void:
+	## 环境循环音：换一条时淡出旧的、淡入新的；name 为空就静音
+	if name == _amb_name or fast:
+		return
+	_amb_name = name
+	if _amb == null:
+		_amb = AudioStreamPlayer.new(); add_child(_amb)
+	var tw := create_tween()
+	if _amb.playing:
+		tw.tween_property(_amb, "volume_db", -60.0, 0.6)
+	var st: AudioStream = _snd(name, true) if name != "" else null
+	tw.tween_callback(func():
+		_amb.stop()
+		if st != null:
+			_amb.stream = st; _amb.volume_db = -60.0; _amb.play())
+	if st != null:
+		tw.tween_property(_amb, "volume_db", db, 1.2)
+
 func new_game() -> void:
 	S = {}; inv = []; selected = ""; fog = 0.0; fog_holding = false; flash_left = -1.0
 	C.init_state()
@@ -317,7 +371,10 @@ func new_game() -> void:
 
 func goto(id: String, do_save := true) -> void:
 	_d("goto "+id)
+	if room != "" and started and C.is_main_room(id) and C.is_main_room(room) and id != room:
+		sfx("sfx_door_slide", -4.0)
 	room = id
+	C.room_ambience(id)
 	selected = ""
 	var tex: String = C.room_bg(id)
 	bg.texture = load_tex(tex)
@@ -672,6 +729,7 @@ func open_keypad(target: String, title: String) -> void:
 		var k: String = keys[i]
 		var rect := Rect2(660 + (i % 3) * 210, 230 + (i / 3) * 200, 190, 180)
 		r.add_child(make_btn(k, rect, func():
+			sfx("sfx_key_press", -4.0)
 			if k == "清":
 				disp.text = ""
 			elif k == "确认":
@@ -708,6 +766,7 @@ func phone_show(text: String) -> void:
 ## 碎片（记忆）浮层：静帧或黑屏声音，逐句点击推进
 func fragment(id: String, img: String, lines: Array, after: Array = [], replay := false) -> void:
 	_d("fragment "+id)
+	sfx("sfx_memory_in", -2.0)
 	block(true)
 	var r := _ov_panel(Color(0, 0, 0, 1))
 	overlay = {"kind": "fragment", "target": id}
