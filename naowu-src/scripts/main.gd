@@ -252,8 +252,13 @@ func _ov_image(parent: Control, path: String, dim := 0.0) -> TextureRect:
 	parent.add_child(tr)
 	return tr
 
+func mix_reset() -> void:
+	_music_on = true
+	bus_fade("Amb", 0.0, 0.05); bus_fade("Music", 0.0, 0.05)
+
 func show_title() -> void:
 	started = false
+	mix_reset(); bgm("")
 	overlay = {"kind": "title", "target": ""}
 	set_hud(false)
 	var r := _ov_panel(Color(0, 0, 0, 1))
@@ -345,13 +350,59 @@ func sfx(name: String, db := 0.0) -> void:
 		p = AudioStreamPlayer.new(); add_child(p); _sfx_pool.append(p)
 	p.stream = st; p.volume_db = db; p.play()
 
+func _bus(name: String) -> String:
+	## 环境声、音乐各走一条总线，压低/静音时整条一起动，不打断循环
+	if AudioServer.get_bus_index(name) < 0:
+		AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, name)
+	return name
+
+var _bus_tw := {}
+func bus_fade(name: String, db: float, secs: float) -> void:
+	if fast:
+		return
+	var i := AudioServer.get_bus_index(_bus(name))
+	if _bus_tw.has(name) and _bus_tw[name].is_valid():
+		_bus_tw[name].kill()
+	var tw := create_tween()
+	tw.tween_method(func(v): AudioServer.set_bus_volume_db(i, v), AudioServer.get_bus_volume_db(i), db, secs)
+	_bus_tw[name] = tw
+
+var _bgm: AudioStreamPlayer
+var _bgm_name := ""
+func bgm(name: String, db := -24.0) -> void:
+	## 背景音乐：一条低音量循环；缺文件就不放
+	if name == _bgm_name or fast:
+		return
+	var st: AudioStream = _snd(name, true) if name != "" else null
+	if name != "" and st == null:
+		return
+	_bgm_name = name
+	if _bgm == null:
+		_bgm = AudioStreamPlayer.new(); _bgm.bus = _bus("Music"); add_child(_bgm)
+	_bgm.stop()
+	if st != null:
+		_bgm.stream = st; _bgm.volume_db = db; _bgm.play()
+
+var _music_on := true
+func music(on: bool, secs := 2.0) -> void:
+	## 音乐淡出/淡回（闪回、惊吓前）
+	if on == _music_on:
+		return
+	_music_on = on
+	bus_fade("Music", 0.0 if on else -60.0, secs)
+
+func memory_mix(on: bool) -> void:
+	## 进入记忆碎片：音乐淡出，环境声压低；出来后回来
+	bus_fade("Amb", -12.0 if on else 0.0, 0.8 if on else 1.5)
+	bus_fade("Music", -60.0 if on or not _music_on else 0.0, 0.8 if on else 2.0)
+
 func ambience(name: String, db := -12.0) -> void:
 	## 环境循环音：换一条时淡出旧的、淡入新的；name 为空就静音
 	if name == _amb_name or fast:
 		return
 	_amb_name = name
 	if _amb == null:
-		_amb = AudioStreamPlayer.new(); add_child(_amb)
+		_amb = AudioStreamPlayer.new(); _amb.bus = _bus("Amb"); add_child(_amb)
 	var tw := create_tween()
 	if _amb.playing:
 		tw.tween_property(_amb, "volume_db", -60.0, 0.6)
@@ -372,7 +423,9 @@ func new_game() -> void:
 func goto(id: String, do_save := true) -> void:
 	_d("goto "+id)
 	if room != "" and started and C.is_main_room(id) and C.is_main_room(room) and id != room:
-		sfx("sfx_door_slide", -4.0)
+		var door: Array = C.door_sfx(room, id)      # 每扇门自己的声音（内容层决定）
+		if door.size() == 2:
+			sfx(door[0], door[1])
 	room = id
 	C.room_ambience(id)
 	selected = ""
@@ -786,7 +839,10 @@ func phone_show(text: String) -> void:
 ## 碎片（记忆）浮层：静帧或黑屏声音，逐句点击推进
 func fragment(id: String, img: String, lines: Array, after: Array = [], replay := false) -> void:
 	_d("fragment "+id)
-	sfx("sfx_memory_in", -2.0)
+	var fs: Array = C.fragment_sfx(id)             # 碎片画面里的声音；没有对应声音就不放
+	if fs.size() == 2:
+		sfx(fs[0], fs[1])
+	memory_mix(true)
 	block(true)
 	var r := _ov_panel(Color(0, 0, 0, 1))
 	overlay = {"kind": "fragment", "target": id}
@@ -805,6 +861,7 @@ func fragment(id: String, img: String, lines: Array, after: Array = [], replay :
 	await says(lines)
 	if not S.frags.has(id):
 		S.frags.append(id)
+	memory_mix(false)
 	clear_overlay(); overlay = null
 	refresh_hud()
 	await says(after)
@@ -1063,6 +1120,7 @@ func load_game() -> bool:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
+	mix_reset()
 	S = _ints(d.S); inv = d.inv; room = d.room
 	flash_left = -1.0; fog = 0.0
 	C.after_load()

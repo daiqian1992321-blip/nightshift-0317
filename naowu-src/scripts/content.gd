@@ -79,6 +79,7 @@ const BREAKER_SEQ := ["Q2", "Q5", "R"]   # 断开电池总闸 → 合上发电�
 var fog_fx := {}         # 这次雾视里已经出现的东西
 var guard_turned := false
 var refl_running := false
+var intro_running := false   # 开场黑屏期间由 start() 自己安排声音
 var after_doc: Array = []  # 关掉文档后要说的话
 
 # ================================================================ 状态
@@ -110,23 +111,66 @@ func room_bg(id: String) -> String:
 func is_main_room(id: String) -> bool:
 	return id in ["lab", "obs", "corridor", "dorm", "power"]
 
+const BGM := "bgm_main"      # 背景音乐（Jack 选定后放 audio/bgm_main.ogg；缺文件就没有音乐）
+
 func room_ambience(id: String) -> void:
-	## 每个房间的环境底噪（缺的音效先用电流嗡声顶上）
+	## 每个房间自己的环境底噪，不共用（来源见 design/sound_inventory.md）
 	match id:
 		"pod_in":
-			if not G.S.get("out", false):
+			if intro_running:
 				return                       # 开场由 start() 自己安排
-			G.ambience("sfx_red_hum", -14.0)
+			G.ambience("amb_pod", -22.0)     # 舱壳里：闷住的灯管声 + 设备冷却的咔哒
+		"lab":
+			G.ambience("sfx_red_hum", -14.0) # 实验舱：头顶的灯管嗡声
+		"obs":
+			G.ambience("amb_obs", -6.0)      # 观察室：隔着玻璃听实验舱的灯管
+		"corridor":
+			G.ambience("amb_corridor", -10.0) # 走廊：滴水回声
+		"power":
+			G.ambience("amb_power", -24.0)   # 配电间：变压器 50Hz 嗡声
 		"flash", "cu_refl":
 			G.ambience("", 0.0)              # 闪回里突然安静
 		"dorm":
-			# 白噪音机在放雨声；M-06 之后雨声停了
-			if not G.S.frags.has("M-06") and G._snd("sfx_rain_noise", true) != null:
+			# 白噪音机在放雨声；M-06 之后雨声停了，只剩隔墙的楼体嗡声
+			if not G.S.frags.has("M-06"):
 				G.ambience("sfx_rain_noise", -12.0)
 			else:
-				G.ambience("sfx_red_hum", -14.0)
+				G.ambience("amb_dorm_still", -20.0)
 		_:
-			G.ambience("sfx_red_hum", -14.0)
+			pass                             # 特写画面沿用所在房间的底噪
+	if G.S.get("out", false):
+		G.bgm(BGM)
+	# 音乐：闪回里淡出；撕开铭牌后再进观察室（窗里的人影之前）先静下来
+	var quiet: bool = id in ["flash", "cu_refl"] or (id == "obs" and G.S.peeled and not G.S.sil)
+	G.music(not quiet, 1.0 if quiet else 3.0)
+
+func door_sfx(from: String, to: String) -> Array:
+	## 换房间的门声：每扇门不一样
+	var pair := [from, to]
+	pair.sort()
+	match pair:
+		["corridor", "lab"]:
+			return ["sfx_door_slide", -4.0]  # 实验层主门，重型滑门
+		["lab", "obs"]:
+			return ["sfx_door_iron", -2.0]   # 观察室的铁推门
+		["corridor", "dorm"]:
+			if to == "dorm":
+				return ["sfx_door_dorm", -6.0]   # 插销在门外：先拔插销再推门
+			return ["sfx_door_iron", -4.0]
+		["corridor", "power"]:
+			return ["sfx_door_power", -2.0]  # 配电间门禁铁门，更沉
+	return []
+
+func fragment_sfx(id: String) -> Array:
+	## 碎片进入音：只用画面里本来就有的声音；没有的就安静进入
+	match id:
+		"M-01":
+			return ["sfx_frag_m01", 0.0]     # 头顶的灯一格一格掠过
+		"M-04":
+			return ["sfx_frag_m04", -8.0]    # 楼道口外下着雨
+		"M-06":
+			return ["sfx_frag_m06", -8.0]    # 白噪音机的雨变成码头的雨
+	return []
 
 func room_back(id: String) -> String:
 	return ROOMS[id].back if ROOMS.has(id) else ""
@@ -171,6 +215,7 @@ func is_drag(room: String, id: String) -> bool:
 # ================================================================ 序章
 
 func start() -> void:
+	intro_running = true
 	G.goto("pod_in", false)
 	G.block(true)
 	G.overlay = {"kind": "intro", "target": ""}
@@ -205,6 +250,7 @@ func start() -> void:
 		await _after_intro()
 
 func _after_intro() -> void:
+	intro_running = false
 	G.clear_overlay(); G.overlay = null
 	G.goto("pod_in")
 	# A00 苏醒：M-01
@@ -291,6 +337,7 @@ func on_tap(room: String, id: String) -> void:
 		["pod_in", "wrist"]:
 			if G.S.wrist == 0:
 				G.S.wrist = 1
+				G.sfx("sfx_tongue_stuck", -4.0)            # 机械扣卡住的金属声
 				G.nudge()                                   # 拽了一下，扣件晃了晃，没开
 				await G.say("约束带。电磁扣已经松开了，左边这只是机械扣，还卡着。")
 				await G.say("右手边……好像有根拉杆。")
@@ -342,6 +389,7 @@ func on_tap(room: String, id: String) -> void:
 		["obs", "window"]:
 			if G.S.peeled and not G.S.sil:
 				G.S.sil = true
+				G.bus_fade("Amb", -40.0, 0.1)               # 人影出现：底噪一下子没了
 				G.block(true)
 				var s = G.patch_sprite("res://art/bg/bg_obs_sil", Vector2.ZERO)
 				await G.wait(0.4)
@@ -349,7 +397,9 @@ func on_tap(room: String, id: String) -> void:
 				await G.say("……舱里有人。")
 				if is_instance_valid(s):
 					s.queue_free()
+				G.bus_fade("Amb", 0.0, 2.5)
 				await G.says(["……空的。", "刚才那是——我躺着的样子？"])
+				G.music(true, 4.0)
 			else:
 				await G.say("窗那边就是实验舱。")
 		["obs", "monitor"]:
@@ -461,6 +511,7 @@ func on_drag(room: String, id: String, d: Vector2) -> void:
 		G.sfx("sfx_lever")
 		clue("C-002")
 		await G.wait(0.3)
+		G.sfx("sfx_cuff_open", -2.0)                    # 咔——机械扣弹开
 		G.block(false)
 		await G.says(["咔——机械扣弹开了。", "我叫林霁。", "……我叫林霁。"])
 		G.goto("lab")
@@ -656,7 +707,7 @@ func _breaker(a: String) -> void:
 	var st: Array = G.S.breaker
 	var step: int = G.S.bstep
 	if step < BREAKER_SEQ.size() and a == BREAKER_SEQ[step]:
-		G.sfx("sfx_breaker" if a.begins_with("Q") else "sfx_key_press")
+		G.sfx("sfx_breaker" if a.begins_with("Q") else "sfx_reset")
 		if a.begins_with("Q"):
 			var i := int(a.substr(1)) - 1
 			st[i] = not st[i]
