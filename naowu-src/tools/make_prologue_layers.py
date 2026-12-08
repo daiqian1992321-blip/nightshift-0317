@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""序章样板：从现有 16:9 图切出视差图层和占位特写。
+用法：python3 tools/make_prologue_layers.py <naowu-src>
+- 近景层：多边形遮罩（羽化）抠出 → *_near.png；远景层：近景区域用 OpenCV 修补 → *_far.jpg
+- 正式 N1–N4 到位后，把 art/pro/n1.jpg 等放进来即可覆盖占位（本脚本不覆盖已存在的 n*.jpg）。"""
+import sys, cv2, numpy as np
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
+R = Path(sys.argv[1]); A = R / "art"; O = A / "pro"; O.mkdir(exist_ok=True)
+
+def layers(src, polys, name, erase=(), feather=5, grow=14):
+    im = Image.open(src).convert("RGB")
+    m = Image.new("L", im.size, 0); d = ImageDraw.Draw(m)
+    for p in polys: d.polygon(p, fill=255)
+    soft = m.filter(ImageFilter.GaussianBlur(feather))
+    near = im.copy(); near.putalpha(soft)
+    # 近景层上要擦掉的部分（比如程序自己画的约束带）
+    if erase:
+        e = Image.new("L", im.size, 0); de = ImageDraw.Draw(e)
+        for p in erase: de.polygon(p, fill=255)
+        arr = cv2.inpaint(np.array(im)[:, :, ::-1], np.array(e), 9, cv2.INPAINT_TELEA)[:, :, ::-1]
+        n2 = Image.fromarray(arr.copy()); n2.putalpha(soft); near = n2
+    near.save(O / f"{name}_near.png", optimize=True)
+    big = m.filter(ImageFilter.MaxFilter(grow * 2 + 1))
+    arr = cv2.inpaint(np.array(im)[:, :, ::-1], np.array(big), 15, cv2.INPAINT_TELEA)[:, :, ::-1]
+    Image.fromarray(arr.copy()).save(O / f"{name}_far.jpg", quality=90)
+
+POD_NEAR = [
+    [(0,1080),(0,620),(140,650),(330,680),(450,710),(570,760),(640,735),(760,725),(850,760),(900,800),(930,745),(1050,728),(1160,760),(1260,820),(1380,790),(1470,755),(1500,700),(1530,560),(1560,350),(1600,150),(1660,0),(1920,0),(1920,1080)],
+    [(200,0),(330,60),(450,120),(700,180),(960,218),(1250,195),(1450,135),(1560,60),(1660,0)],
+]
+STRAP_LOOSE = [(940,925),(1040,915),(1130,880),(1235,862),(1262,880),(1240,925),(1140,945),(1080,1010),(1010,1020),(945,1000)]
+LEVER_ROD = [(1712,436),(1800,436),(1800,770),(1700,770)]   # 杆身和握柄由程序画（要能绕转轴摆动）
+layers(A/"bg/bg_pod_inside.jpg", POD_NEAR, "pod", erase=[STRAP_LOOSE, LEVER_ROD])
+
+LAB_NEAR = [
+    [(596,548),(640,300),(760,150),(880,118),(965,128),(1005,200),(985,330),(1120,385),(1160,560),(1185,780),(1170,885),(1050,895),(690,895),(655,845),(655,700),(690,600)],
+    [(1268,420),(1452,420),(1452,800),(1272,800)],
+]
+layers(A/"bg/bg_lab.jpg", LAB_NEAR, "lab", feather=3, grow=10)
+
+def crop(src, box, name, mirror=False):
+    p = O / name
+    if p.exists() and not name.endswith("_ph.jpg") and not name.startswith("plate"): return
+    im = Image.open(src).convert("RGB")
+    if box: im = im.crop(box).resize((1920, 1080), Image.LANCZOS)
+    if mirror: im = ImageOps.mirror(im)
+    im.save(p, quality=90)
+
+crop(A/"bg/bg_pod_inside.jpg", (40,720,680,1080), "cuff_ph.jpg")      # N1 占位
+crop(A/"bg/bg_pod_inside.jpg", (853,150,1920,750), "lever_ph.jpg")    # N2 占位
+crop(A/"bg/bg_lab.jpg", (1120,400,1600,670), "term_ph.jpg")
+crop(A/"bg/bg_lab.jpg", (640,330,1200,645), "podcu_ph.jpg")
+# 铭牌：左右镜像，让翘起的角在左上——从左上角撕，先露出“纪”
+crop(A/"cu/cu_nameplate.jpg", None, "plate_label.jpg", mirror=True)
+crop(A/"cu/cu_nameplate_peeled.jpg", None, "plate_base.jpg", mirror=True)
+print("ok", sorted(x.name for x in O.iterdir()))

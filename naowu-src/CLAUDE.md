@@ -29,6 +29,16 @@ python3 naowu-src/tools/web_post.py .               # 必跑：沿用《三病�
 占位图：`python3 naowu-src/tools/make_placeholders.py naowu-src`（只生成还没有正式图的；正式图用 .jpg 同名放入即优先生效）。
 测试：`tests/walkthrough.gd`（雾视开、雾视关两条通关路径，错误操作、存档读档）。
 
+## 序章样板（2026-12-08 起，当前主线）
+- 设计依据（唯一准则）：Claude Doc《脑雾》P1 体验重设计方案 v0.2 · 序章样板专项 https://claude.ai/artifact/T5xSeQFQmuqxxzeaqHsqej 。不改设计；遇到设计问题找 Jack。
+- 入口场景已切到 `prologue.tscn`（`scripts/prologue.gd`，独立于旧的 main.gd/content.gd，旧 P1 流程保留不删）。
+- 图层：`tools/make_prologue_layers.py .` 从 bg_pod_inside / bg_lab 切近景层（羽化遮罩）和远景层（OpenCV 修补），生成 art/pro/ 下的占位特写。正式 N1–N4 放成 art/pro/n1.jpg … 即优先生效（art() 函数）。
+- 释放杆、约束带、扣头由程序画（近景层里已擦掉原图的杆和松开的那段带子）。铭牌两张图左右镜像，翘角在左上，从左上撕先露出“纪”。
+- 测试：`$GODOT --headless --path . -s tests/prologue_test.gd -- --test`（29 项，含够不着、没挂准、拉一半松手、拖卡舌、撕一半松手）；截图：`xvfb-run -a $GODOT --path . --resolution 1688x780 -s tests/prologue_shots.gd -- --test`，图在 user://pshots。
+- 网址参数：`?hints=1` 打开分级独白（盲测默认关）；`?fx=low` / `?fx=high` 画面效果（安卓默认低）。
+- 试玩记录：匿名事件存 localStorage `naowu_proto_log`，结束页显示汇总，请试玩者截屏发回。
+- 素材进度：N1–N4 提示词 → Drive“美术提示词_序章样板（N1–N4）”，附图在“附图_序章样板”；14 条音效清单 → Drive“音效下载清单_序章样板（14条）”，Jack 下到“待导入/音效/序章样板”（本机同步路径在 device 文件夹“游戏项目”下可读）；授权台账 → Drive“游戏项目/公共素材库/授权台账”。
+
 ## 工程结构
 - `scripts/main.gd`：引擎层（G）：房间、热区、背包、字幕、面板、记忆墙界面、雾视、闪回计时、存档、设置。
 - `scripts/content.gd`：内容层（C）：序章 + 第一章所有房间、谜题、台词、碎片、复原题。
