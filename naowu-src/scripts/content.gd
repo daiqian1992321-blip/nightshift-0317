@@ -50,7 +50,7 @@ const GROUPS := {
 const FRAGS := {
 	"M-01": {"name": "天花板的灯\n“07号，放松”", "group": "G1", "ans": "T5|L", "img": "res://art/fr/fr_m01",
 		"lines": ["灯。一格一格，从头顶掠过去。", "什么都是糊的。", "有人在说话——", "“07号，放松。”"]},
-	"M-02": {"name": "妈妈的语音\n“霁霁”", "group": "G1", "ans": "T4|L", "img": "",
+	"M-02": {"name": "妈妈的语音\n“霁霁”", "group": "G1", "ans": "T4|L", "img": "res://art/fr/fr_m02",
 		"lines": ["妈妈　1月11日 20:16　未读", "“霁霁，周末回来吃饭吗？”"]},
 	"M-03": {"name": "两天前的宿舍\n柜门上的倒影", "group": "G1", "ans": "T4|L", "img": "res://art/bg/bg_dorm_d2",
 		"lines": ["两天前。灯亮着，门开着。", "护卫在走廊开我的柜子。", "我在床板背面，用右手刻下第三道。"]},
@@ -192,9 +192,8 @@ func on_enter(room: String) -> void:
 			_plate_patch(Vector2(848, 778), 34)
 		"cu_plate":
 			if G.S.peeled:
-				G.patch_rect(Rect2(405, 280, 1075, 485), Color(0.16, 0.17, 0.17))
-				G.patch_rect(Rect2(422, 297, 1041, 451), Color(0.24, 0.26, 0.26))
-				G.patch_label("纪　衡", Vector2(720, 430), 130, Color(0.55, 0.57, 0.56))
+				G.patch_sprite("res://art/cu/cu_nameplate_peeled", Vector2.ZERO)
+				G.patch_label("纪　衡", Vector2(765, 450), 130, Color(0.62, 0.64, 0.62, 0.85))
 			else:
 				G.patch_label("林　霁", Vector2(720, 430), 130, Color(0.12, 0.12, 0.14, 0.9))
 		"obs":
@@ -202,7 +201,8 @@ func on_enter(room: String) -> void:
 			G.patch_label("纪衡", Vector2(120, 492), 34, Color(0.2, 0.2, 0.25))
 			G.patch_rect(Rect2(112, 515, 90, 5), Color(0.6, 0.1, 0.1))
 		"corridor":
-			G.patch_rect(Rect2(1178, 520, 30, 30), Color(0.2, 0.9, 0.35) if G.S.power else Color(0.9, 0.15, 0.12))
+			if G.S.power:
+				G.patch_sprite("res://art/bg/bg_corridor_power", Vector2.ZERO)   # 恢复供电：灯亮了，大门指示灯变绿
 		"flash":
 			guard_turned = false
 			G.set_blur(1.2)
@@ -311,7 +311,7 @@ func on_tap(room: String, id: String) -> void:
 			if G.S.peeled and not G.S.sil:
 				G.S.sil = true
 				G.block(true)
-				var s = G.patch_rect(Rect2(1110, 360, 230, 110), Color(0.03, 0.03, 0.04, 0.8))
+				var s = G.patch_sprite("res://art/bg/bg_obs_sil", Vector2.ZERO)
 				await G.wait(0.4)
 				G.block(false)
 				await G.say("……舱里有人。")
@@ -466,7 +466,7 @@ func on_fog(v: float) -> void:
 		l.name = "fog_c019b"
 	if v > 0.45 and not fog_fx.has("river"):
 		fog_fx["river"] = true
-		var r = G.patch_sprite("res://art/sp/sp_obs_river", Vector2(700, 80))
+		var r = G.patch_sprite("res://art/sp/sp_obs_river", Vector2(700, 90))
 		if r.texture == null:
 			r.queue_free()
 			G.patch_rect(Rect2(720, 100, 1110, 460), Color(0.03, 0.06, 0.11, 0.88))
@@ -503,8 +503,7 @@ func on_fog_gone() -> void:
 func on_flash_tick(left: float) -> void:
 	if left < 6.0 and not guard_turned and G.room == "flash":
 		guard_turned = true
-		G.patch_rect(Rect2(0, 0, 1920, 1080), Color(0, 0, 0, 0.35))
-		G.patch_label("（护卫转过头，朝床这边看过来）", Vector2(1100, 600), 34, Color(0.95, 0.85, 0.75))
+		G.patch_sprite("res://art/bg/bg_dorm_d2_turn", Vector2.ZERO)   # 护卫转过头来
 
 func on_flash_end() -> void:
 	var first: bool = G.S.flash_n == 0
@@ -566,7 +565,10 @@ func on_panel(room: String, target: String, kind: String, answer: String) -> voi
 				for it in ["phone", "glasses", "keys", "badge"]:
 					G.give(it)
 				clue("C-015")
+				var look = G.patch_sprite("res://art/cu/cu_locker_open", Vector2.ZERO)
 				await G.says(["咔哒。", "手机、眼镜、钥匙串……工牌。", "是我的东西。"])
+				if is_instance_valid(look):
+					look.queue_free()
 			else:
 				G.S.wrong_code += 1
 				if G.S.wrong_code >= 2 and G.S.saw_code and not G.S.c.has("mirror_tip"):
@@ -583,7 +585,7 @@ func on_panel(room: String, target: String, kind: String, answer: String) -> voi
 					clue("C-017")
 					if not G.S.frags.has("M-02"):
 						G.close_ui()
-						await G.fragment("M-02", "", FRAGS["M-02"].lines, ["……妈。"])
+						await G.fragment("M-02", FRAGS["M-02"].img, FRAGS["M-02"].lines, ["……妈。"])
 					else:
 						G.phone_show("妈妈　1月11日 20:16\n“霁霁，周末回来吃饭吗？”")
 				"sms":

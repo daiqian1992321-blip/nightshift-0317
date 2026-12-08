@@ -245,11 +245,19 @@ func _ov_panel(col := Color(0, 0, 0, 0.92)) -> ColorRect:
 	ov_root.add_child(r)
 	return r
 
+func _ov_image(parent: Control, path: String, dim := 0.0) -> TextureRect:
+	var tr := TextureRect.new(); tr.texture = load_tex(path); tr.size = Vector2(VW, VH)
+	tr.stretch_mode = TextureRect.STRETCH_SCALE; tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.modulate = Color(1.0 - dim, 1.0 - dim, 1.0 - dim)
+	parent.add_child(tr)
+	return tr
+
 func show_title() -> void:
 	started = false
 	overlay = {"kind": "title", "target": ""}
 	set_hud(false)
 	var r := _ov_panel(Color(0, 0, 0, 1))
+	_ov_image(r, "res://art/ui/ui_title", 0.15)
 	var t := make_label("脑 雾", Vector2(0, 260), Vector2(VW, 200), 150, Color(0.8, 0.84, 0.82))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(t)
 	var t2 := make_label("第一部 · 九十九　　试玩版（序章 + 第一章）", Vector2(0, 450), Vector2(VW, 60), 40, Color(0.55, 0.6, 0.6))
@@ -291,6 +299,7 @@ func show_end(lines: Array) -> void:
 	overlay = {"kind": "end", "target": ""}
 	set_hud(false)
 	var r := _ov_panel(Color(0, 0, 0, 1))
+	_ov_image(r, "res://art/bg/bg_end", 0.55)
 	var y := 300
 	for l in lines:
 		var lab := make_label(l, Vector2(0, y), Vector2(VW, 90), 56 if y == 300 else 40, Color(0.8, 0.84, 0.82))
@@ -654,6 +663,7 @@ func open_keypad(target: String, title: String) -> void:
 	overlay = {"kind": "keypad", "target": target}
 	set_hud(false)
 	var r := _ov_panel(Color(0, 0, 0, 0.85))
+	_ov_image(r, "res://art/cu/cu_keypad", 0.6)
 	_center(r, make_label(title, Vector2(0, 40), Vector2(VW, 70), 44))
 	var disp := make_label("", Vector2(760, 120), Vector2(400, 90), 64, Color(0.6, 0.95, 0.7))
 	disp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(disp)
@@ -729,37 +739,42 @@ func open_breaker(states: Array, labels: Array) -> void:
 	_d("breaker %s" % [states])
 	overlay = {"kind": "breaker", "target": "panel"}
 	set_hud(false)
-	var r := _ov_panel(Color(0.03, 0.04, 0.04, 0.95))
-	var board := Panel.new(); board.position = Vector2(160, 120); board.size = Vector2(1600, 700)
-	board.add_theme_stylebox_override("panel", _style(Color(0.2, 0.22, 0.22), Color(0.4, 0.42, 0.42), 8))
-	r.add_child(board)
-	var cols := [Color(0.5, 0.5, 0.5), Color(0.75, 0.15, 0.12), Color(0.5, 0.5, 0.5), Color(0.85, 0.7, 0.15), Color(0.85, 0.7, 0.15)]
+	var r := _ov_panel(Color(0.03, 0.04, 0.04, 1))
+	var tex := load_tex("res://art/cu/cu_panel")
+	_ov_image(r, "res://art/cu/cu_panel")
+	# 正式图里五个闸刀都是“合”（手柄朝上）；“断”就把那一格上下翻过来画
+	var xs := [296, 593, 885, 1178, 1458]
+	var flat := StyleBoxEmpty.new()
 	for i in 5:
-		var x := 80 + i * 260
-		_center(board, make_label(str(i + 1), Vector2(x, 20), Vector2(200, 50), 36, Color(0.7, 0.72, 0.7)))
+		var cell := Rect2(xs[i] - 105, 240, 210, 375)
 		var on: bool = states[i]
-		var b := Button.new(); b.position = Vector2(x + 40, 90); b.size = Vector2(120, 360); b.focus_mode = Control.FOCUS_NONE
-		var st := _style(Color(0.08, 0.08, 0.08), Color(0.4, 0.4, 0.4), 10)
-		b.add_theme_stylebox_override("normal", st); b.add_theme_stylebox_override("hover", st); b.add_theme_stylebox_override("pressed", st)
-		var handle := ColorRect.new(); handle.color = cols[i]; handle.size = Vector2(100, 120)
-		handle.position = Vector2(10, 20 if on else 220); handle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(handle)
+		if not on and tex != null:
+			var at := AtlasTexture.new(); at.atlas = tex
+			at.region = Rect2(cell.position * Vector2(tex.get_width() / 1920.0, tex.get_height() / 1080.0), cell.size * Vector2(tex.get_width() / 1920.0, tex.get_height() / 1080.0))
+			var tr := TextureRect.new(); tr.texture = at; tr.position = cell.position; tr.size = cell.size
+			tr.stretch_mode = TextureRect.STRETCH_SCALE; tr.flip_v = true; tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			r.add_child(tr)
+		_center(r, make_label(str(i + 1), Vector2(xs[i] - 60, 175), Vector2(120, 56), 40, Color(0.9, 0.9, 0.85)))
+		_center(r, make_label("合" if on else "断", Vector2(xs[i] - 60, 760), Vector2(120, 56), 36, Color(0.55, 0.95, 0.6) if on else Color(0.85, 0.85, 0.85)))
+		if labels[i] != "":
+			var lab := make_label(labels[i], Vector2(xs[i] - 95, 660), Vector2(190, 70), 24, Color(0.12, 0.12, 0.12))
+			lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_center(r, lab)
+		var b := Button.new(); b.position = cell.position; b.size = cell.size; b.focus_mode = Control.FOCUS_NONE
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, flat)
 		var q := "Q%d" % (i + 1)
 		b.pressed.connect(func(): panel_submit("breaker", q))
-		board.add_child(b)
-		_center(board, make_label("合" if on else "断", Vector2(x, 460), Vector2(200, 50), 32, Color(0.6, 0.9, 0.6) if on else Color(0.7, 0.7, 0.7)))
-		var lab := Panel.new(); lab.position = Vector2(x + 10, 530); lab.size = Vector2(180, 70)
-		lab.add_theme_stylebox_override("panel", _style(Color(0.85, 0.84, 0.78) if labels[i] != "" else Color(0.3, 0.3, 0.28), Color(0.2, 0.2, 0.2), 4))
-		board.add_child(lab)
-		if labels[i] != "":
-			_center(lab, make_label(labels[i], Vector2(6, 10), Vector2(170, 50), 28, Color(0.1, 0.1, 0.1)))
-		else:
-			_center(lab, make_label("（胶痕）", Vector2(6, 12), Vector2(170, 50), 26, Color(0.55, 0.55, 0.5)))
-	var rb := make_btn("复位", Rect2(1390, 240, 180, 180), func(): panel_submit("breaker", "R"), 40)
-	board.add_child(rb)
-	_center(board, make_label("门禁复位", Vector2(1380, 530), Vector2(200, 60), 30, Color(0.85, 0.84, 0.78)))
-	r.add_child(make_btn("看手册", Rect2(160, 880, 300, 120), func(): close_ui(); C.on_tap("power", "manual")))
-	r.add_child(make_btn("离开", Rect2(1620, 880, 260, 120), func(): close_ui()))
+		r.add_child(b)
+	var rb := Button.new(); rb.position = Vector2(1606, 368); rb.size = Vector2(200, 200); rb.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "focus"]:
+		rb.add_theme_stylebox_override(st, flat)
+	rb.pressed.connect(func(): panel_submit("breaker", "R"))
+	r.add_child(rb)
+	_center(r, make_label("门禁复位", Vector2(1606, 580), Vector2(200, 56), 30, Color(0.9, 0.88, 0.8)))
+	r.add_child(make_btn("看手册", Rect2(160, 940, 300, 110), func(): close_ui(); C.on_tap("power", "manual")))
+	r.add_child(make_btn("离开", Rect2(1620, 940, 260, 110), func(): close_ui()))
 
 # ================================================================ 闪回
 
@@ -791,6 +806,7 @@ func open_wall() -> void:
 
 func _draw_wall(msg: String) -> void:
 	var r := _ov_panel(Color(0.07, 0.065, 0.06, 0.98))
+	_ov_image(r, "res://art/ui/ui_wall_bg", 0.2)
 	var bands: Array = C.WALL_BANDS
 	var owners: Array = C.WALL_OWNERS
 	var cw := 270.0
