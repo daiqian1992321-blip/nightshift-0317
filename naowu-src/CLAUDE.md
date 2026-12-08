@@ -45,6 +45,12 @@ python3 naowu-src/tools/web_post.py .               # 必跑：沿用《三病�
 - `naowu-ui/`（程序做的 A 档案纸 / B 冷金属两套基准页）**已停止**，仅存档，不再修改，也不作为风格依据。源 `tools/ui_bench/`。
 - 下一步：等 GPT 出界面视觉稿 → Jack 定稿 → Claude 按清单验收尺寸/状态、接入、调手感，写成“资产基准”记进本文件。
 
+## 界面 v2 接入（2026-12-08，等 Jack 确认）
+- 发布在 `naowu-v2/`（基于声音版；`naowu/` 原版没动）。源素材：Drive 脑雾/待导入/界面 ui1_*/ui2_*/ui3_*（21 张），`python3 tools/cut_ui2.py <原图目录> .` 切成 `art/ui2/`（121 个）。
+- 画面比例改成 expand：iPhone 有黑边（≥110 像素）时常驻按钮放黑边（side_*），否则用叠加金属牌（btn_*）。
+- 字幕条半透明 + 背景模糊（scripts/sub_blur.gdshader）。文字全部由程序画：思源黑体 SC（sans.otf）、思源宋体 SC（serif.otf，文档标题/碎片名）；已登记授权台账 NW-F01/F02/U01。
+- 截图脚本 tests/v2_shots.gd（15 个画面）。等 Jack 确认后在这里写“资产基准”。
+
 ## ⚠️ 序章样板已取消（2026-12-08）
 - 2026-12-08 Jack 实机试玩结论：序章样板整体不如重设计前的 P1，样板取消。《脑雾》P1 体验重设计方案 v0.2 已标注暂停，不再作为施工依据。
 - 后续以 `naowu/`（原版 P1，线上 https://daiqian1992321-blip.github.io/nightshift-0317/naowu/ ）为基础逐项改进；第一项（先改声音）等 Jack 确认后另行下达，在那之前不做任何改进。
