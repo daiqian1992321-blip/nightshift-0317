@@ -51,7 +51,7 @@ const ANCHOR := Vector2(1235, 900)       # 右腕上约束带的根
 const BUCKLE_REST := Vector2(1010, 965)
 const STRAP_MAX := 1000.0
 const PIVOT := Vector2(1768, 445)         # 释放杆转轴（支架下口）
-const LEVER_LEN := 318.0                  # 转轴到挂环
+const LEVER_LEN := 326.0                  # 转轴到挂环
 const THETA_MAX := 0.70                   # 约 40°
 const SNAP := 72.0
 const N_STRAP := 18
@@ -450,17 +450,10 @@ func _build_pod() -> void:
 	near.add_child(cuff_tongue_small)
 	# 释放杆（程序画，能绕转轴摆动）
 	lever = Node2D.new(); lever.position = PIVOT; near.add_child(lever)
-	var rod := Line2D.new(); rod.width = 18; rod.default_color = Color(0.1, 0.1, 0.11)
-	rod.points = PackedVector2Array([Vector2(0, -6), Vector2(-4, 150)]); lever.add_child(rod)
-	var collar := Line2D.new(); collar.width = 24; collar.default_color = Color(0.55, 0.56, 0.56)
-	collar.points = PackedVector2Array([Vector2(-4, 140), Vector2(-5, 156)]); lever.add_child(collar)
-	var grip := Line2D.new(); grip.width = 40; grip.default_color = Color(0.24, 0.035, 0.035)
-	grip.begin_cap_mode = Line2D.LINE_CAP_ROUND; grip.end_cap_mode = Line2D.LINE_CAP_ROUND
-	grip.points = PackedVector2Array([Vector2(-5, 168), Vector2(-14, 292)]); lever.add_child(grip)
-	var hl := Line2D.new(); hl.width = 6; hl.default_color = Color(0.55, 0.2, 0.18, 0.35)
-	hl.points = PackedVector2Array([Vector2(-16, 175), Vector2(-24, 285)]); lever.add_child(hl)
+	var lv := Sprite2D.new(); lv.centered = false; lv.texture = tex("res://art/pro/lever_cut")
+	lv.position = Vector2(1700, 430) - PIVOT; lever.add_child(lv)
 	var ring := Line2D.new(); ring.width = 7; ring.default_color = Color(0.68, 0.7, 0.7)
-	ring.closed = true; ring.points = _circle(Vector2(-16, LEVER_LEN), 15, 18); lever.add_child(ring)
+	ring.closed = true; ring.points = _circle(Vector2(-16, LEVER_LEN), 13, 18); lever.add_child(ring)
 	# 约束带 + 金属扣头
 	strap = Line2D.new(); strap.width = 34; strap.default_color = Color(0.06, 0.06, 0.07)
 	strap.joint_mode = Line2D.LINE_JOINT_ROUND
