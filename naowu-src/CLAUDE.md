@@ -34,7 +34,7 @@ python3 naowu-src/tools/web_post.py .               # 必跑：沿用《三病�
 - 盘点与每条声音的来源/理由：`design/sound_inventory.md`。新环境底噪、门声、碎片音由 `tools/make_sfx_sound.py audio <Freesound 原始文件目录>` 从已入库素材二次加工。
 - 代码：`C.room_ambience`（每房间一条）、`C.door_sfx(from,to)`、`C.fragment_sfx(id)`；`G` 新增 Amb/Music 两条总线、`bgm()`、`music(on)`、`memory_mix(on)`、`bus_fade()`。冒烟测试 `tests/sound_smoke.gd`（非快速模式调一遍所有声音）。
 - 构建：`build_web.sh naowu-src naowu-sound tests/walkthrough.gd` 然后 `web_post.py . naowu-sound`。
-- 背景音乐：候选 Freesound 467026（推荐）/ 534018 / Pixabay 588593，等 Jack 选定后放 `audio/bgm_main.ogg`（缺文件就没有音乐）。
+- 背景音乐：Jack 选定 Freesound 467026（CC0），`audio/bgm_main.ogg` 已接入。台账已重传（NW-B01、NW-D01–D11）。等 Jack 两版都玩后决定是否替换 naowu/。
 - 启动场景和 exclude_filter 已恢复为原版（exclude 额外排除了存档的样板文件）。
 
 ## ⚠️ 序章样板已取消（2026-12-08）
