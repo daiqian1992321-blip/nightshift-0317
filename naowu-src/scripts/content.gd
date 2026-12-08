@@ -49,7 +49,7 @@ const GROUPS := {
 }
 const FRAGS := {
 	"M-01": {"name": "天花板的灯\n“07号，放松”", "group": "G1", "ans": "T5|L", "img": "res://art/fr/fr_m01",
-		"lines": ["灯。一格一格，从头顶掠过去。", "什么都是糊的。", "有人在说话——", "“07号，放松。”"]},
+		"lines": ["灯。一格一格，从头顶掠过去。", "“07号，放松。”"]},
 	"M-02": {"name": "妈妈的语音\n“霁霁”", "group": "G1", "ans": "T4|L", "img": "res://art/fr/fr_m02",
 		"lines": ["妈妈　1月11日 20:16　未读", "“霁霁，周末回来吃饭吗？”"]},
 	"M-03": {"name": "两天前的宿舍\n柜门上的倒影", "group": "G1", "ans": "T4|L", "img": "res://art/bg/bg_dorm_d2",
@@ -291,7 +291,10 @@ func on_tap(room: String, id: String) -> void:
 		["pod_in", "wrist"]:
 			if G.S.wrist == 0:
 				G.S.wrist = 1
+				G.nudge()                                   # 拽了一下，扣件晃了晃，没开
 				await G.say("约束带。电磁扣已经松开了，左边这只是机械扣，还卡着。")
+				await G.say("右手边……好像有根拉杆。")
+				G.glint(ROOMS["pod_in"].spots["lever"])
 			else:
 				G.S.wrist = 2
 				clue("C-002")
@@ -681,6 +684,33 @@ func on_overlay_closed(kind: String) -> void:
 
 # ================================================================ 记忆墙
 
+# 记忆墙的栏目名：拿到相应证据之前不公开（免得墙本身泄露答案）
+func band_label(code: String) -> String:
+	var taken: bool = G.S.frags.has("M-04")                 # 看到楼道口那辆车：知道自己是被带走的
+	match code:
+		"T2":
+			return "在明识时" if has_clue("C-015") else "工作那几年"
+		"T3":
+			if not taken:
+				return "（还不清楚）"
+			return "辞职后\n被带走前" if has_clue("C-024") else "被带走前"
+		"T4":
+			if not taken:
+				return "（还不清楚）"
+			return "被带走后\n的四天" if (has_clue("C-014") or has_clue("C-018")) else "被带走后"
+	for b in WALL_BANDS:
+		if b[0] == code:
+			return b[1]
+	return code
+
+func owner_label(code: String) -> String:
+	if code == "J":
+		return "纪远山" if has_clue("C-02C") else "另一个人"
+	for o in WALL_OWNERS:
+		if o[0] == code:
+			return o[1]
+	return code
+
 func frag_info(m: String) -> Dictionary:
 	var f: Dictionary = FRAGS[m]
 	var g: Dictionary = GROUPS[f.group]
@@ -697,7 +727,7 @@ func check_group(gid: String) -> String:
 	var g: Dictionary = GROUPS[gid]
 	for m in g.members:
 		if not G.S.frags.has(m):
-			return "这一组还缺碎片，现在定不下来。"
+			return "已放置。这一组还有碎片没找到，找齐后再一起核对。"
 	var wrong := 0
 	for m in g.members:
 		if not G.S.wall.has(m):

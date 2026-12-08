@@ -549,6 +549,26 @@ func _tap_ring(pos: Vector2, hit: bool) -> void:
 	tw.parallel().tween_property(ring, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(ring.queue_free)
 
+func nudge() -> void:
+	## 画面轻轻一晃：拽了一下，没拽开
+	if fast:
+		return
+	var tw := create_tween()
+	for dx in [10.0, -8.0, 5.0, 0.0]:
+		tw.tween_property(world, "position:x", dx, 0.05)
+
+func glint(r: Rect2) -> void:
+	## 物件轮廓亮两下，告诉玩家“这里能动”（画在模糊层上面）
+	var box := ReferenceRect.new(); box.position = r.position; box.size = r.size
+	box.border_color = Color(0.95, 0.85, 0.55, 0.0); box.border_width = 5; box.editor_only = false
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_layer.add_child(box)
+	var tw := create_tween()
+	for i in 2:
+		tw.tween_property(box, "border_color:a", 0.9, 0.35)
+		tw.tween_property(box, "border_color:a", 0.0, 0.45)
+	tw.tween_callback(box.queue_free)
+
 func show_hints() -> void:
 	if busy or saying or overlay != null:
 		return
@@ -873,11 +893,11 @@ func _draw_wall(msg: String) -> void:
 	var x0 := 200.0
 	var y0 := 100.0
 	for i in bands.size():
-		var l := make_label(bands[i][1], Vector2(x0 + i * cw, 20), Vector2(cw - 10, 80), 28, Color(0.8, 0.78, 0.7))
+		var l := make_label(C.band_label(bands[i][0]), Vector2(x0 + i * cw, 20), Vector2(cw - 10, 80), 28, Color(0.8, 0.78, 0.7))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		r.add_child(l)
 	for j in owners.size():
-		var l := make_label(owners[j][1], Vector2(10, y0 + j * ch + 60), Vector2(180, 80), 34, Color(0.8, 0.78, 0.7))
+		var l := make_label(C.owner_label(owners[j][0]), Vector2(10, y0 + j * ch + 60), Vector2(180, 80), 34, Color(0.8, 0.78, 0.7))
 		r.add_child(l)
 	for i in bands.size():
 		for j in owners.size():
@@ -918,7 +938,7 @@ func _draw_wall(msg: String) -> void:
 			continue
 		r.add_child(_card(m, Rect2(40 + k * 300, 725, 280, 200)))
 		k += 1
-	if k == 0 and S.frags.size() > 0:
+	if k == 0 and S.frags.size() > 0 and msg == "":
 		r.add_child(make_label("所有碎片都在墙上了。", Vector2(40, 790), Vector2(900, 60), 34, Color(0.5, 0.5, 0.5)))
 	# 底部：提示语与按钮
 	var info := make_label(msg if msg != "" else "点一张碎片，再点墙上的格子放上去。一组全部放上墙才会核对。", Vector2(40, 950), Vector2(1300, 110), 34, Color(0.9, 0.85, 0.7))

@@ -120,6 +120,13 @@ func run(fog: bool) -> void:
 	await idle(10)
 	# ---------------- 序章
 	ok(G.room == "pod_in" and G.S.frags.has("M-01"), tag + "A00 苏醒在舱内，拿到 M-01")
+	# 记忆墙不能提前给答案：开局时看不到“四天”“被带走”“纪远山”
+	var early := ""
+	for b in C.WALL_BANDS:
+		early += C.band_label(b[0]) + " "
+	for o in C.WALL_OWNERS:
+		early += C.owner_label(o[0]) + " "
+	ok(not ("四天" in early) and not ("被带走" in early) and not ("纪远山" in early) and not ("辞职" in early), tag + "开局记忆墙不泄露答案：" + early)
 	if not fog:
 		# 真实输入链路：模拟手机触摸（引擎转出的鼠标事件 + 浏览器补发的鼠标事件），必须只算一次点击
 		await real_tap(center("wrist"))
@@ -221,6 +228,10 @@ func run(fog: bool) -> void:
 	ok(C.has_clue("C-016") and C.has_clue("C-017") and G.S.frags.has("M-02"), tag + "A15 备忘录、语音、M-02")
 	await view("keys")
 	ok(G.S.frags.has("M-04"), tag + "A16 钥匙串 M-04")
+	var t4: String = C.band_label("T4")
+	var has4: bool = ("四天" in t4)
+	ok(("被带走后" in t4) and has4 == (C.has_clue("C-014") or C.has_clue("C-018")), tag + "看到 M-04 后才显示“被带走后”，有给药单/播放表才显示“四天”")
+	ok(C.owner_label("J") == "另一个人", tag + "第一章归属栏不出现纪远山")
 	await tap("dorm_door"); await tap("medsheet")
 	ok(C.has_clue("C-014"), tag + "戴眼镜后读到给药单小字 C-014")
 	await back()
@@ -241,7 +252,7 @@ func run(fog: bool) -> void:
 	# ---------------- 记忆墙
 	await tap("gate")
 	ok(G.overlay == null and not G.S.r1, tag + "组一没锁定前不出复原题")
-	ok(G.wall_place("M-05", "T1", "J").find("缺") >= 0, tag + "组二本章缺碎片，不判定")
+	ok(G.wall_place("M-05", "T1", "J").find("还有碎片没找到") >= 0 and G.wall_place("M-05", "T1", "J").find("都在墙上") < 0, tag + "组二本章缺碎片，不判定")
 	G.wall_place("M-06", "?", "U")
 	G.wall_place("M-01", "T4", "L"); G.wall_place("M-02", "T4", "L"); G.wall_place("M-03", "T4", "L")
 	var msg: String = G.wall_place("M-04", "T4", "L")
