@@ -37,6 +37,14 @@ python3 naowu-src/tools/web_post.py .               # 必跑：沿用《三病�
 - 背景音乐：Jack 选定 Freesound 467026（CC0），`audio/bgm_main.ogg` 已接入。台账已重传（NW-B01、NW-D01–D11）。等 Jack 两版都玩后决定是否替换 naowu/。
 - 启动场景和 exclude_filter 已恢复为原版（exclude 额外排除了存档的样板文件）。
 
+## 界面视觉基准（2026-12-08 进行中）
+- Jack 下达：原版 P1 第二项改进，只做界面和交互反馈，不改剧情、谜题、场景美术；可与声音改进并行。`naowu/` 不动。
+- 盘点：`design/ui_inventory.md`（18 项界面 + 10 项交互反馈，标了占位/正式/缺）。
+- 基准页（纯网页，不是 Godot 包）：源 `tools/ui_bench/index.html`，打包 `python3 naowu-src/tools/ui_bench/build.py . <字体包目录>` → 仓库根 `naowu-ui/`，https://daiqian1992321-blip.github.io/nightshift-0317/naowu-ui/ 。网址 `#A1`…`#B8`、`#01` 直达某方向某画面。
+- 字体包（都是 SIL OFL）：`npm pack @fontsource/noto-sans-sc @fontsource/noto-serif-sc lxgw-wenkai-webfont` 解压到 `<目录>/fs_noto-sans-sc/package`、`fs_noto-serif-sc/package`、`lx/package`；build.py 只拷页面用到的分片。容器里 apt 装 fonts-noto-cjk 曾卡住，这条路不需要它。
+- 两套方向：A 档案纸质感（纸纹、撕边、胶带、铅笔圈、手写批注=霞鹜文楷、红印章）；B 冷金属仪器感（拉丝钢板、螺钉、指示灯、冷光读数、准星、快门转场）。声音全部 WebAudio 程序合成。都不晃镜头。
+- 下一步：等 Jack 选方向 → 写界面素材 GPT 提示词 → 接入 Godot → 把这一套写成“资产基准”记进本文件。
+
 ## ⚠️ 序章样板已取消（2026-12-08）
 - 2026-12-08 Jack 实机试玩结论：序章样板整体不如重设计前的 P1，样板取消。《脑雾》P1 体验重设计方案 v0.2 已标注暂停，不再作为施工依据。
 - 后续以 `naowu/`（原版 P1，线上 https://daiqian1992321-blip.github.io/nightshift-0317/naowu/ ）为基础逐项改进；第一项（先改声音）等 Jack 确认后另行下达，在那之前不做任何改进。
