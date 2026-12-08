@@ -29,7 +29,16 @@ python3 naowu-src/tools/web_post.py .               # 必跑：沿用《三病�
 占位图：`python3 naowu-src/tools/make_placeholders.py naowu-src`（只生成还没有正式图的；正式图用 .jpg 同名放入即优先生效）。
 测试：`tests/walkthrough.gd`（雾视开、雾视关两条通关路径，错误操作、存档读档）。
 
-## 序章样板（2026-12-08 起，当前主线）
+## ⚠️ 序章样板已取消（2026-12-08）
+- 2026-12-08 Jack 实机试玩结论：序章样板整体不如重设计前的 P1，样板取消。《脑雾》P1 体验重设计方案 v0.2 已标注暂停，不再作为施工依据。
+- 后续以 `naowu/`（原版 P1，线上 https://daiqian1992321-blip.github.io/nightshift-0317/naowu/ ）为基础逐项改进；第一项（先改声音）等 Jack 确认后另行下达，在那之前不做任何改进。
+- `naowu-prologue/` 和下面列的样板代码、素材只作存档，不删、不再改。
+- 恢复原版 P1 构建前必须先改回两处（样板期间改的，原版 naowu/ 发布包本身没动过）：
+  - `project.godot` 的 `run/main_scene` 现在是 `res://prologue.tscn`，原版是 `res://main.tscn`；
+  - `export_presets.cfg` 的 `exclude_filter` 为了样板包体排除了 P1 用到的大量美术（art/items、sp、ui、fr_m02/04–06、cu_*、bg 走廊/宿舍/结束/观察室/配电间等），要恢复成样板前的值 `exclude_filter="tests/*,design/*,tools/*"`。
+  - 原版测试仍是 P1 自己的通关测试，不是 tests/prologue_test.gd。
+
+## 序章样板（2026-12-08，已取消，仅存档）
 - 设计依据（唯一准则）：Claude Doc《脑雾》P1 体验重设计方案 v0.2 · 序章样板专项 https://claude.ai/artifact/T5xSeQFQmuqxxzeaqHsqej 。不改设计；遇到设计问题找 Jack。
 - 入口场景已切到 `prologue.tscn`（`scripts/prologue.gd`，独立于旧的 main.gd/content.gd，旧 P1 流程保留不删）。
 - 图层：`tools/make_prologue_layers.py .` 从 bg_pod_inside / bg_lab 切近景层（羽化遮罩）和远景层（OpenCV 修补），生成 art/pro/ 下的占位特写。正式 N1–N4 放成 art/pro/n1.jpg … 即优先生效（art() 函数）。
