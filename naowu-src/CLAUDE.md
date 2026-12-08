@@ -37,6 +37,8 @@ python3 naowu-src/tools/web_post.py .               # 必跑：沿用《三病�
 - 测试：`$GODOT --headless --path . -s tests/prologue_test.gd -- --test`（29 项，含够不着、没挂准、拉一半松手、拖卡舌、撕一半松手）；截图：`xvfb-run -a $GODOT --path . --resolution 1688x780 -s tests/prologue_shots.gd -- --test`，图在 user://pshots。
 - 网址参数：`?hints=1` 打开分级独白（盲测默认关）；`?fx=low` / `?fx=high` 画面效果（安卓默认低）。
 - 试玩记录：匿名事件存 localStorage `naowu_proto_log`，结束页显示汇总，请试玩者截屏发回。
+- 发布：网页包在仓库根 `naowu-prologue/` → https://daiqian1992321-blip.github.io/nightshift-0317/naowu-prologue/ （旧 P1 的 `naowu/` 保留不动）。导出：`build_web.sh naowu-src naowu-prologue tests/prologue_test.gd` 然后 `web_post.py . naowu-prologue`（字体子集要 pip 装 fonttools）。
+- 2026-12-08 正式素材全部接入：N1、N2、N4（N3 Jack 取消）；N4 由 make_prologue_layers.py 抠成 n4_strap.png（平铺带身）+ n4_buckle.png（扣头，钩口挂到挂环 hook_off）；14 条音效由 `tools/make_sfx_prologue.py ~/Downloads原始目录 audio` 剪出；“放松。”配音还没有（缺文件自动静音）。已交 Jack iPhone 盲测，等评分。
 - 素材进度：N1–N4 提示词 → Drive“美术提示词_序章样板（N1–N4）”，附图在“附图_序章样板”；14 条音效清单 → Drive“音效下载清单_序章样板（14条）”，Jack 下到“待导入/音效/序章样板”（本机同步路径在 device 文件夹“游戏项目”下可读）；授权台账 → Drive“游戏项目/公共素材库/授权台账”。
 
 ## 工程结构
