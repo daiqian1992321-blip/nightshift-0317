@@ -47,6 +47,9 @@ var cuff_block: Polygon2D
 var cuff_tongue_small: Polygon2D
 var term99_pod: Label
 var wrist_patch: Sprite2D
+var canopy: Sprite2D
+var canopy_open := false
+var lab_plate_text: Label
 var pod_hand: Polygon2D
 const ANCHOR := Vector2(1235, 900)       # 右腕上约束带的根
 const BUCKLE_REST := Vector2(1010, 965)
@@ -77,6 +80,8 @@ var door_light: Polygon2D
 var label_vp: SubViewport
 var label_poly: Polygon2D
 var flap_poly: Polygon2D
+var flap_shadow: Polygon2D
+var _flap_fallen := false
 var lin_char: Label
 const LABEL_RECT := Rect2(450, 290, 1055, 465)   # 镜像后的标签区域
 const PEEL_DIR := Vector2(0.915, 0.403)
@@ -436,6 +441,9 @@ func _build_pod() -> void:
 	var root := _new_shot("pod", tex("res://art/pro/pod_far"), tex("res://art/pro/pod_near"))
 	var far := layer("pod", "far")
 	var near := layer("pod", "near")
+	# 舱罩单独一层：开锁后升起，玩家从这里出去
+	canopy = Sprite2D.new(); canopy.centered = false; canopy.texture = tex("res://art/pro/pod_canopy")
+	near.add_child(canopy)
 	# 终端屏幕：机械扣弹开后亮起残留的“99”
 	term99_pod = _num99(Rect2(1282, 360, 140, 88), 64)
 	far.add_child(term99_pod); term99_pod.visible = false
@@ -458,8 +466,8 @@ func _build_pod() -> void:
 	lever = Node2D.new(); lever.position = PIVOT; near.add_child(lever)
 	var lv := Sprite2D.new(); lv.centered = false; lv.texture = tex("res://art/pro/lever_cut")
 	lv.position = Vector2(1700, 430) - PIVOT; lever.add_child(lv)
-	var ring := Line2D.new(); ring.width = 7; ring.default_color = Color(0.68, 0.7, 0.7)
-	ring.closed = true; ring.points = _circle(Vector2(-16, LEVER_LEN), 13, 18); lever.add_child(ring)
+	var ring := Line2D.new(); ring.width = 5; ring.default_color = Color(0.5, 0.52, 0.53)
+	ring.closed = true; ring.points = _circle(Vector2(-14, LEVER_LEN - 7), 11, 18); lever.add_child(ring)
 	# 约束带 + 金属扣头
 	strap = Line2D.new(); strap.width = 34; strap.default_color = Color(0.06, 0.06, 0.07)
 	strap.joint_mode = Line2D.LINE_JOINT_ROUND
@@ -707,10 +715,10 @@ func pod_tap(p: Vector2) -> bool:
 			return true
 		_tug()
 		return true
-	else:
-		if Rect2(380, 200, 1100, 520).has_point(f) or Rect2(1240, 330, 230, 460).has_point(f):
-			_exit_pod()
-			return true
+	elif canopy_open:
+		# 舱罩已经升起：点哪里都是起身出舱
+		_exit_pod()
+		return true
 	return false
 
 func _rect_on_canvas(id: String, r: Rect2) -> Rect2:
@@ -741,6 +749,14 @@ func _unlock() -> void:
 	tl.tween_callback(func():
 		term99_pod.visible = true
 		sfx(["sfx_term_on", "sfx_relay_unlock"], -14.0, 0.0, 0.0, 0.8))
+	# 舱罩泄压升起：先一顿，再缓缓抬出视野
+	tl.tween_interval(dur(0.5))
+	tl.tween_callback(func(): sfx(["sfx_cable_tense"], -10.0, 0.0, 0.0, 1.4); sfx(["sfx_machine_stop"], -18.0, 0.0, 5.0, 1.6))
+	tl.tween_property(canopy, "position", Vector2(0, -14), dur(0.15))
+	tl.tween_interval(dur(0.3))
+	tl.tween_property(canopy, "position", Vector2(0, -330), dur(1.8)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tl.parallel().tween_property(canopy, "modulate:a", 0.0, dur(1.0)).set_delay(dur(0.8))
+	tl.tween_callback(func(): canopy_open = true; ev("canopy_open"))
 	cu_state_unlocked()
 
 func _exit_pod() -> void:
@@ -901,6 +917,14 @@ func _build_lab() -> void:
 	var far := layer("lab", "far"); var near := layer("lab", "near")
 	term99_lab = _num99(Rect2(1296, 438, 124, 94), 54)
 	near.add_child(term99_lab)
+	# 舱尾铭牌上远远能看到标签上的名字（和铭牌特写一致；撕下后变成刻字“纪衡”）
+	lab_plate_text = Label.new(); lab_plate_text.text = "林　霁"
+	lab_plate_text.position = Vector2(854, 774); lab_plate_text.size = Vector2(110, 58)
+	lab_plate_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lab_plate_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab_plate_text.add_theme_font_size_override("font_size", 24)
+	lab_plate_text.add_theme_color_override("font_color", Color(0.12, 0.12, 0.14, 0.85))
+	lab_plate_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	near.add_child(lab_plate_text)
 	# 记忆侵入：舱里一团躺着的模糊人形（看不出性别、衣着和姿势细节）
 	ghost = Sprite2D.new(); ghost.texture = _ghost_tex(); ghost.position = Vector2(968, 560)
 	ghost.modulate = Color(1, 1, 1, 0.0)
@@ -1051,7 +1075,10 @@ func _build_plate() -> void:
 	label_vp.add_child(_plate_char("霁", Vector2(1000, 380)))
 	label_poly = Polygon2D.new(); label_poly.texture = label_vp.get_texture()
 	far.add_child(label_poly)
-	flap_poly = Polygon2D.new(); flap_poly.color = Color(0.72, 0.7, 0.64); far.add_child(flap_poly)
+	flap_shadow = Polygon2D.new(); flap_shadow.color = Color(0, 0, 0, 0.35); far.add_child(flap_shadow)
+	flap_poly = Polygon2D.new(); flap_poly.texture = tex("res://art/pro/plate_label")
+	flap_poly.color = Color(0.78, 0.76, 0.72)          # 纸背：同一张纸，暗一点，没有字
+	far.add_child(flap_poly)
 	_peel_update()
 
 func _plate_char(c: String, pos: Vector2) -> Label:
@@ -1068,7 +1095,17 @@ func _peel_update() -> void:
 	var d: float = st.peel * dmax
 	var rect := PackedVector2Array([c, c + Vector2(LABEL_RECT.size.x, 0), LABEL_RECT.end, c + Vector2(0, LABEL_RECT.size.y)])
 	if st.peeled:
-		label_poly.visible = false; flap_poly.visible = false
+		label_poly.visible = false
+		if not _flap_fallen:
+			# 整张撕下：纸片翻着掉出画面
+			_flap_fallen = true
+			flap_shadow.visible = false
+			var c0: Vector2 = LABEL_RECT.get_center()
+			var tw := create_tween().set_parallel()
+			tw.tween_property(flap_poly, "position", Vector2(-120, 900), dur(0.9)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_property(flap_poly, "modulate:a", 0.0, dur(0.9))
+			if lab_plate_text != null:
+				lab_plate_text.text = "纪　衡"; lab_plate_text.add_theme_color_override("font_color", Color(0.15, 0.15, 0.16, 0.75))
 		return
 	# 半平面 (x - c)·u > d 的部分是还贴着的
 	var n := PEEL_DIR
@@ -1082,11 +1119,17 @@ func _peel_update() -> void:
 	label_poly.uv = label_poly.polygon
 	var f := Geometry2D.intersect_polygons(rect, cut)
 	var flap := PackedVector2Array()
+	var uv := PackedVector2Array()
+	var ts: Vector2 = flap_poly.texture.get_size() / Vector2(VW, VH) if flap_poly.texture != null else Vector2.ONE
 	if f.size() > 0:
 		for p in f[0]:
 			var dist: float = (p - o).dot(n)
 			flap.append(p - n * dist * 2.0 * 0.85)     # 翻过去，略有卷曲
-	flap_poly.polygon = flap
+			uv.append(Vector2(VW - p.x, p.y) * ts)     # 纸背 = 纸的镜像
+	flap_poly.polygon = flap; flap_poly.uv = uv
+	var sh := PackedVector2Array()
+	for p in flap: sh.append(p + Vector2(10, 14))
+	flap_shadow.polygon = sh
 
 func plate_grab(p: Vector2) -> String:
 	if st.peeled:
@@ -1134,14 +1177,27 @@ func _build_term() -> void:
 
 func _build_podcu() -> void:
 	_new_shot("podcu", tex("res://art/pro/podcu_ph"))
-	var far := layer("podcu", "far")
-	# 右边内壁：释放杆还被约束带钩着（保留玩家刚才的操作痕迹）
-	var lv := Line2D.new(); lv.width = 22; lv.default_color = Color(0.1, 0.1, 0.11)
-	lv.points = PackedVector2Array([Vector2(1500, 260), Vector2(1470, 560)]); far.add_child(lv)
-	var gr := Line2D.new(); gr.width = 44; gr.default_color = Color(0.24, 0.035, 0.035)
-	gr.points = PackedVector2Array([Vector2(1470, 560), Vector2(1455, 700)]); far.add_child(gr)
-	var sp := Line2D.new(); sp.width = 40; sp.default_color = Color(0.06, 0.06, 0.07)
-	sp.points = PackedVector2Array([Vector2(1450, 720), Vector2(1400, 800), Vector2(1330, 880), Vector2(1260, 930)]); far.add_child(sp)
+
+
+func term_tap(p: Vector2) -> bool:
+	## 点屏幕：“99”闪一下（接触不良），数字不变
+	if Rect2(600, 100, 700, 500).has_point(p):
+		ev("term_tap")
+		sfx(["sfx_key_press"], -14.0, 0.1)
+		var tw := create_tween()
+		for k in 2:
+			tw.tween_property(term_big, "modulate:a", 0.25, 0.05)
+			tw.tween_property(term_big, "modulate:a", 1.0, 0.08)
+		return true
+	return false
+
+func plate_tap(p: Vector2) -> bool:
+	## 点一下翘起的角：角再翘起一点，提示能撕
+	if not st.peeled and p.distance_to(LABEL_RECT.position) < 200.0:
+		st.peel = max(st.peel, 0.05); _peel_update()
+		sfx(["sfx_tape_peel"], -14.0, 0.05, 1.5, 0.18)
+		return true
+	return false
 
 func podcu_tap(p: Vector2) -> bool:
 	if Rect2(300, 650, 600, 430).has_point(p):
@@ -1229,13 +1285,13 @@ func _build_ui() -> void:
 	ui.add_child(sub_label)
 	back_zone = Control.new(); back_zone.position = Vector2(VW - 230, VH - 230); back_zone.size = Vector2(230, 230)
 	back_zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var arc := Line2D.new(); arc.width = 5; arc.default_color = Color(1, 1, 1, 0.22)
+	var arc := Line2D.new(); arc.width = 5; arc.default_color = Color(1, 1, 1, 0.42)
 	var pts := PackedVector2Array()
 	for i in 13:
 		var a := PI * 0.15 + PI * 1.3 * i / 12.0
 		pts.append(Vector2(130, 130) + Vector2(cos(a), sin(a)) * 46)
 	arc.points = pts; back_zone.add_child(arc)
-	var tip := Line2D.new(); tip.width = 5; tip.default_color = Color(1, 1, 1, 0.22)
+	var tip := Line2D.new(); tip.width = 5; tip.default_color = Color(1, 1, 1, 0.42)
 	tip.points = PackedVector2Array([pts[0] + Vector2(-16, -2), pts[0], pts[0] + Vector2(4, -16)]); back_zone.add_child(tip)
 	back_zone.visible = false
 	ui.add_child(back_zone)
@@ -1462,6 +1518,8 @@ func tap(p: Vector2) -> void:
 		"lever_cu": hit = lever_cu_tap(p)
 		"lab": hit = await lab_tap(p)
 		"podcu": hit = podcu_tap(p)
+		"term": hit = term_tap(p)
+		"plate": hit = plate_tap(p)
 	if not hit and TAP_NUDGE and layers.has(shot):
 		# 点在空处：镜头朝点击方向极轻地偏一下（约 1°）
 		nudge += (p - Vector2(VW, VH) / 2.0) / Vector2(VW, VH) * 0.25

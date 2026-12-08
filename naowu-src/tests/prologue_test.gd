@@ -97,6 +97,7 @@ func run() -> void:
 	ok(P.st.unlocked and P.term99_pod.visible, "拉到底：机械扣弹开，终端亮起 99")
 	await idle(30)
 	ok(P.st.theta < 0.02 and P.st.unlocked, "松手杆回弹，手腕不再被锁")
+	ok(P.canopy_open and P.canopy.position.y < -200, "舱罩升起")
 	# 出舱
 	await tap(at("pod", "far", Vector2(900, 420)))
 	await idle(10)
@@ -121,6 +122,7 @@ func run() -> void:
 	var edge: Vector2 = P.LABEL_RECT.position + P.PEEL_DIR * pe * P.LABEL_RECT.size.dot(P.PEEL_DIR)
 	await drag([edge, Vector2(1520, 770)], 12)
 	ok(P.st.peeled, "全部撕下露出纪衡")
+	ok(P.lab_plate_text.text == "纪　衡", "实验舱室远处的铭牌也变成纪衡")
 	await back()
 	ok(P.shot == "lab", "回到实验舱室")
 	# 舱体特写：约束带还挂在把手上

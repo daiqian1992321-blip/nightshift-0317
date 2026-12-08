@@ -5,7 +5,7 @@
 - 正式 N1–N4 到位后，把 art/pro/n1.jpg 等放进来即可覆盖占位（本脚本不覆盖已存在的 n*.jpg）。"""
 import sys, cv2, numpy as np
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageChops
 R = Path(sys.argv[1]); A = R / "art"; O = A / "pro"; O.mkdir(exist_ok=True)
 
 def clear_rgb(c):
@@ -13,7 +13,7 @@ def clear_rgb(c):
     a = np.array(c); a[a[..., 3] == 0, :3] = 0
     return Image.fromarray(a)
 
-def layers(src, polys, name, erase=(), feather=5, grow=14, donor=None):
+def layers(src, polys, name, erase=(), feather=5, grow=14, donor=None, split=None):
     im = Image.open(src).convert("RGB")
     m = Image.new("L", im.size, 0); d = ImageDraw.Draw(m)
     for p in polys: d.polygon(p, fill=255)
@@ -32,6 +32,11 @@ def layers(src, polys, name, erase=(), feather=5, grow=14, donor=None):
             w = cv2.GaussianBlur(np.array(e).astype(np.float32) / 255, (0, 0), 4)[..., None]
             arr = np.clip(arr.astype(np.float32) + detail * w, 0, 255).astype(np.uint8)
         n2 = Image.fromarray(arr.copy()); n2.putalpha(soft); near = n2
+    if split:                           # 这些多边形单独存一层（比如舱罩，开锁时要升起），近景层里不再含它们
+        sm = Image.new("L", im.size, 0); ImageDraw.Draw(sm).polygon(split, fill=255)
+        ssoft = sm.filter(ImageFilter.GaussianBlur(feather))
+        part = near.copy(); part.putalpha(ssoft); clear_rgb(part).save(O / f"{name}_{split_name}.png", optimize=True)
+        rest = ImageChops.subtract(near.getchannel("A"), ssoft); near.putalpha(rest)
     near.save(O / f"{name}_near.png", optimize=True)
     big = m.filter(ImageFilter.MaxFilter(grow * 2 + 1))
     arr = cv2.inpaint(np.array(im)[:, :, ::-1], np.array(big), 15, cv2.INPAINT_TELEA)[:, :, ::-1]
@@ -39,11 +44,12 @@ def layers(src, polys, name, erase=(), feather=5, grow=14, donor=None):
 
 POD_NEAR = [
     [(0,1080),(0,620),(140,650),(330,680),(450,710),(570,760),(640,735),(760,725),(850,760),(900,800),(930,745),(1050,728),(1160,760),(1260,820),(1380,790),(1470,755),(1500,700),(1530,560),(1560,350),(1600,150),(1660,0),(1920,0),(1920,1080)],
-    [(200,0),(330,60),(450,120),(700,180),(960,218),(1250,195),(1450,135),(1560,60),(1660,0)],
+    [(180,0),(320,70),(450,132),(700,194),(960,230),(1250,212),(1460,168),(1565,98),(1690,0)],     # 舱罩（单独一层）
 ]
 STRAP_LOOSE = [(940,925),(1040,915),(1130,880),(1235,862),(1262,880),(1240,925),(1140,945),(1132,1018),(1080,1024),(1010,1020),(945,1000)]
 LEVER_ROD = [(1712,436),(1800,436),(1800,770),(1700,770)]   # 杆身和握柄由程序画（要能绕转轴摆动）
-layers(A/"bg/bg_pod_inside.jpg", POD_NEAR, "pod", erase=[STRAP_LOOSE, LEVER_ROD], donor=(-300, 40))
+split_name = "canopy"
+layers(A/"bg/bg_pod_inside.jpg", POD_NEAR, "pod", erase=[STRAP_LOOSE, LEVER_ROD], donor=(-300, 40), split=POD_NEAR[1])
 
 LAB_NEAR = [
     [(596,548),(640,300),(760,150),(880,118),(965,128),(1005,200),(985,330),(1120,385),(1160,560),(1185,780),(1170,885),(1050,895),(690,895),(655,845),(655,700),(690,600)],
