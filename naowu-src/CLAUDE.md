@@ -49,10 +49,12 @@ python3 naowu-src/tools/web_post.py .               # 必跑：沿用《三病�
   - 记忆墙同格多卡叠放。
 - 排查工具：网址加 `?dbg` 时控制台打印每次点击/换房间/字幕（`G._d`）；/home/user/tools/play.py 是 Playwright 触摸回放脚本（会话临时，不在仓库）。
 
+- 发布缓存：web_post.py 给 index.pck 加内容指纹（mainPack=index.pck?v=md5），index.html 仍有 GitHub Pages 约 10 分钟缓存。
+
 ## 待办
 - [x] 色彩基准图（实验舱）
 - [x] 第一批 6 张
 - [x] 第二批 6 张入库（倒影图由正面按键图左右镜像+压暗做成；M-05 图镜像后划火柴的是左手，戒指在另一只手上，台词已同步）
-- [ ] 第三批（道具图标 5 + 观察窗人影）、第四五批（P1 剩余 12 张）提示词已交 Jack：design/art_prompt_batch3.md、art_prompt_batch4_5.md；等图回来入库
-- [ ] 音效：清单 design/audio_download_list.md 已放 Drive，等 Jack 下载到“待导入/音效”、配音（母亲语音、“07号，放松”）
+- [x] 第三到五批入库（2026-12-08）：道具图标、bg_obs_sil、sp_obs_river、cu_nameplate_peeled、bg_dorm_d2_turn、cu_locker_open、cu_keypad、bg_corridor_power、ui_title、fr_m02、ui_wall_bg、cu_panel（“断”由引擎把该格上下翻转画出，b5 第 5 张机位不同没用）、bg_end
+- [ ] 音效（Pixabay 在 Jack 的内置浏览器能打开、条目页有 cdn 直链，但容器连不上 cdn；连续搜索会触发 Cloudflare 429，要放慢）：清单 design/audio_download_list.md 已放 Drive，等 Jack 下载到“待导入/音效”、配音（母亲语音、“07号，放松”）
 - [ ] Jack iPhone 试玩，按 P1 试玩验收表验收；雾视留/砍
