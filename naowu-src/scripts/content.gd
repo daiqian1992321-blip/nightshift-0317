@@ -283,7 +283,7 @@ func on_enter(room: String) -> void:
 			G.set_blur(1.2)
 			if G.S.flash_n == 0 and not G.S.frags.has("M-03"):
 				G.S.frags.append("M-03")    # A13：M-03
-				G.btn_wall.visible = false
+				G.set_wall_btn(false)
 				_flash_intro()
 		"cu_refl":
 			G.set_blur(0.6)

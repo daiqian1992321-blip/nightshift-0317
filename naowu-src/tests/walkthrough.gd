@@ -78,7 +78,7 @@ func _mb(pos: Vector2, pressed: bool, dev: int) -> void:
 
 func real_tap(canvas_pos: Vector2) -> void:
 	## 模拟真机：触摸按下/抬起（引擎自动生成一组模拟鼠标事件），随后浏览器再补发一组兼容鼠标事件
-	var pos: Vector2 = G.get_viewport().get_final_transform() * canvas_pos
+	var pos: Vector2 = G.get_viewport().get_final_transform() * (G.get_viewport().canvas_transform * canvas_pos)
 	var t := InputEventScreenTouch.new(); t.position = pos; t.pressed = true
 	Input.parse_input_event(t); await process_frame
 	var r := InputEventScreenTouch.new(); r.position = pos; r.pressed = false

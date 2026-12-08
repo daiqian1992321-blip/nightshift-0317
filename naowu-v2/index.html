@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>脑雾 · 试玩版</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #000000;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		
+#load-info {
+	position: absolute; left: 0; right: 0; bottom: calc(10% - 2.2rem);
+	text-align: center; color: #9a9a9a; font: 14px/1.5 -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
+}
+#load-hint {
+	position: absolute; left: 1.5rem; right: 1.5rem; top: 12%;
+	text-align: center; color: #d8c9a8; font: 15px/1.6 -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
+	display: none;
+}
+#status-notice { font-family: -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; }
+</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<link rel="manifest" href="index.manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="脑雾"><style>body{background:#000}</style>
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" class="show-image--false fullsize--true use-filter--true" src="index.png" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+			<div id="load-info">正在加载…</div>
+			<div id="load-hint"></div>
+		</div>
+
+		<script src="index.js?v=nwb001fae6"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":52062544,"index.pck?v=b001fae6":52062544,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"","mainPack":"index.pck?v=b001fae6"};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+// ---- 脑雾 loader additions ----
+(function () {
+	// Remove any service worker left by older builds so stale cached files can't mix with new ones.
+	try {
+		if ('serviceWorker' in navigator) {
+			navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+		}
+		if (window.caches) {
+			caches.keys().then((keys) => keys.forEach((k) => { if (k.indexOf('脑雾-sw-cache-') === 0) caches.delete(k); })).catch(() => {});
+		}
+	} catch (e) { /* ignore */ }
+}());
+window.SBQ_GZ_SIZES = {'index.wasm.gz': 10054758};
+window.SBQ = (function () {
+	const ua = navigator.userAgent || '';
+	const inApp = /MicroMessenger|QQ\/|Line\/|FBAN|FBAV|Instagram|musical_ly|BytedanceWebview|TikTok|Weibo|DingTalk|Lark|Feishu/i.test(ua);
+	let lastBytes = 0, lastChange = Date.now(), done = false;
+	function hint(text) {
+		const el = document.getElementById('load-hint');
+		if (!el) return;
+		el.textContent = text;
+		el.style.display = text ? 'block' : 'none';
+	}
+	function info(text) {
+		const el = document.getElementById('load-info');
+		if (el) el.textContent = text;
+	}
+	if (inApp) {
+		hint('你正在 App 内置浏览器中打开。若长时间无法进入，请点右上角「…」，选择「在浏览器中打开」（推荐 Safari 或 Chrome）。');
+	}
+	const timer = setInterval(() => {
+		if (done) { clearInterval(timer); return; }
+		if (Date.now() - lastChange > 20000) {
+			hint('网络较慢，加载停住了。可以换个网络（如 WiFi）后刷新页面' + (inApp ? '，或用 Safari / Chrome 打开' : '') + '。');
+		}
+	}, 2000);
+	return {
+		progress(current, total) {
+			if (current !== lastBytes) { lastBytes = current; lastChange = Date.now(); if (!inApp) hint(''); }
+			if (current > 0 && total > 0) {
+				const pct = Math.min(100, Math.floor(current / total * 100));
+				info('正在加载 ' + pct + '%（' + (current / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' MB）　首次打开需要一点时间');
+				if (current >= total) info('正在启动…');
+			}
+		},
+		finish() { done = true; },
+		fail(msg) {
+			done = true;
+			info('');
+			hint('');
+			return '无法进入游戏\n' + msg + '\n\n请用最新版 Safari 或 Chrome 打开' + (inApp ? '（不要在 App 内置浏览器里打开）' : '') + '，或换一台手机试试。';
+		},
+	};
+}());
+
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		let msg = '未知错误';
+		if (err instanceof Error) {
+			msg = err.message;
+		} else if (typeof err === 'string') {
+			msg = err;
+		}
+		setStatusNotice(window.SBQ.fail(msg));
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = '当前浏览器缺少运行游戏所需的功能：\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				window.SBQ.progress(current, total);
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			window.SBQ.finish();
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
