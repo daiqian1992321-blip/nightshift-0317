@@ -63,7 +63,9 @@ var cu_cable: Line2D
 var has_n1 := false
 var TONGUE_PIVOT := Vector2(690, 420)
 # 特写：释放杆（伸手）
-var reach_hand: Polygon2D
+var reach_hand: Node2D
+var hand_rest := Vector2(420, 1100)
+var hand_reach := Vector2(1260, 860)
 # 实验舱室
 var term99_lab: Label
 var ghost: Sprite2D
@@ -437,7 +439,7 @@ func _build_pod() -> void:
 	term99_pod = _num99(Rect2(1282, 360, 140, 88), 64)
 	far.add_child(term99_pod); term99_pod.visible = false
 	# 右侧钢索：从转轴沿侧板往下
-	cable_r = _cable([PIVOT + Vector2(10, 6), Vector2(1830, 560), Vector2(1866, 820), Vector2(1900, 1090)])
+	cable_r = _cable([Vector2(1792, 172), Vector2(1828, 200), Vector2(1846, 560), Vector2(1872, 820), Vector2(1900, 1090)])
 	near.add_child(cable_r)
 	# 左侧钢索：从左腕机械扣沿舱沿出画面
 	near.add_child(_cable([Vector2(372, 842), Vector2(440, 890), Vector2(520, 965), Vector2(560, 1090)]))
@@ -564,7 +566,7 @@ func _strap_step(delta: float) -> void:
 	lever.rotation = st.theta
 	# 钢索随拉杆绷紧
 	var k: float = st.theta / THETA_MAX
-	cable_r.points = PackedVector2Array([PIVOT + Vector2(10, 6), Vector2(1830 - 10 * k, 560), Vector2(1866 - 6 * k, 820), Vector2(1900, 1090)])
+	cable_r.points = PackedVector2Array([Vector2(1792, 172), Vector2(1828, 200), Vector2(1846 - 10 * k, 560), Vector2(1872 - 6 * k, 820), Vector2(1900, 1090)])
 	cable_r.get_child(0).points = PackedVector2Array(Array(cable_r.points).map(func(p): return p + Vector2(-2, -2)))
 	if not st.unlocked:
 		cuff_block.position = Vector2(-10, 10) * k
@@ -818,15 +820,21 @@ func cuff_tap(p: Vector2) -> bool:
 func _build_lever_cu() -> void:
 	_new_shot("lever_cu", art("res://art/pro/n2", "res://art/pro/lever_ph"))
 	var far := layer("lever_cu", "far")
-	# 右手：伸到极限还差一截（占位形状；正式 N2 画里自带手，到时去掉这一层）
-	reach_hand = Polygon2D.new()
-	reach_hand.polygon = PackedVector2Array([Vector2(-420, 120), Vector2(-60, -40), Vector2(40, -70), Vector2(120, -60), Vector2(150, -30), Vector2(90, 0), Vector2(-20, 30), Vector2(-300, 260)])
-	reach_hand.color = Color(0.78, 0.66, 0.6)
-	reach_hand.position = Vector2(420, 1100)
+	if tex("res://art/pro/n2_hand") != null:
+		# 正式 N2：右手是切出来的图层，伸到极限停住、手指发抖
+		var hs := Sprite2D.new(); hs.centered = false; hs.texture = tex("res://art/pro/n2_hand")
+		reach_hand = hs; far.add_child(hs)
+		hand_rest = Vector2.ZERO; hand_reach = Vector2(46, -18)
+		return
+	# 占位：伸到极限还差一截
+	var ph := Polygon2D.new(); reach_hand = ph
+	ph.polygon = PackedVector2Array([Vector2(-420, 120), Vector2(-60, -40), Vector2(40, -70), Vector2(120, -60), Vector2(150, -30), Vector2(90, 0), Vector2(-20, 30), Vector2(-300, 260)])
+	ph.color = Color(0.78, 0.66, 0.6)
+	reach_hand.position = hand_rest
 	far.add_child(reach_hand)
 
 func lever_cu_tap(p: Vector2) -> bool:
-	if Rect2(1450, 0, 470, 1080).has_point(p) or Rect2(1100, 600, 820, 480).has_point(p):
+	if Rect2(1100, 0, 450, 900).has_point(p) or Rect2(300, 700, 700, 380).has_point(p):
 		_reach()
 		return true
 	return false
@@ -838,12 +846,12 @@ func _reach() -> void:
 	tension = min(1.0, tension + 0.2)
 	sfx(["sfx_strain", "sfx_breath"], -10.0, 0.05, 0.0, 0.9)
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(reach_hand, "position", Vector2(1260, 860), dur(0.7))
+	tw.tween_property(reach_hand, "position", hand_reach, dur(0.7))
 	tw.parallel().tween_property(shots.lever_cu, "position", Vector2(-40, -10), dur(0.7))
 	for i in 6:
-		tw.tween_property(reach_hand, "position", Vector2(1260 + (4 if i % 2 == 0 else -4), 860 + (3 if i % 2 else -2)), dur(0.07))
+		tw.tween_property(reach_hand, "position", hand_reach + Vector2(3 if i % 2 == 0 else -3, 2 if i % 2 else -2), dur(0.07))
 	tw.tween_interval(dur(0.2))
-	tw.tween_property(reach_hand, "position", Vector2(420, 1100), dur(0.6)).set_ease(Tween.EASE_IN)
+	tw.tween_property(reach_hand, "position", hand_rest, dur(0.6)).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(shots.lever_cu, "position", Vector2.ZERO, dur(0.6))
 	await tw.finished
 	busy = false

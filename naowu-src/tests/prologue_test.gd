@@ -62,7 +62,7 @@ func run() -> void:
 	await tap(at("pod", "near", Vector2(1750, 620)))
 	ok(P.shot == "lever_cu", "点释放杆进特写")
 	for i in 3:
-		await tap(Vector2(1650, 700))
+		await tap(Vector2(1260, 600))
 	ok(P.rec.n.get("reach", 0) == 3 and not P.st.unlocked, "伸手够三次，够不着")
 	ok(P.back_zone.visible, "特写里有返回区")
 	await back()

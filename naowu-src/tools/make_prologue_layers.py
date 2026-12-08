@@ -78,3 +78,14 @@ if (SRC / "N1.jpg").exists():
         mm = Image.new("L", im.size, 0); ImageDraw.Draw(mm).polygon(poly, fill=255)
         c = im.copy(); c.putalpha(mm.filter(ImageFilter.GaussianBlur(1.2))); c.save(O / name)
     print("N1 ok")
+
+# ---- 正式 N2：释放杆特写。右手切成独立图层（伸手、发抖），原位置修补
+if (SRC / "N2.jpg").exists():
+    im = Image.open(SRC / "N2.jpg").convert("RGB")
+    HAND = [(0,830),(380,880),(520,750),(660,724),(840,740),(960,846),(890,900),(800,960),(660,1080),(0,1080)]
+    m = Image.new("L", im.size, 0); ImageDraw.Draw(m).polygon(HAND, fill=255)
+    big = m.filter(ImageFilter.MaxFilter(25))
+    base = cv2.inpaint(np.array(im)[:, :, ::-1], np.array(big), 15, cv2.INPAINT_TELEA)[:, :, ::-1]
+    Image.fromarray(base.copy()).save(O / "n2.jpg", quality=90)
+    c = im.copy(); c.putalpha(m.filter(ImageFilter.GaussianBlur(3))); c.save(O / "n2_hand.png")
+    print("N2 ok")
