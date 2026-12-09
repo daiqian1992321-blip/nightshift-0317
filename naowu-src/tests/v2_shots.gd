@@ -32,7 +32,7 @@ func _initialize() -> void:
 	G.advanced.emit(); await f(2)
 	G.fast = true
 	G.fast = false
-	G.show_hints(); await f(3); await shot("提示框"); await G.wait(1.5)
+	G.assist = true; G.refresh_hud(); await f(3); await shot("辅助模式"); G.assist = false; G.refresh_hud()
 	G.fast = true
 	G.inv_panel.visible = true; G.select("keycard"); G._rebuild_inv(); await f()
 	await shot("背包打开")

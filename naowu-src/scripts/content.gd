@@ -1,6 +1,7 @@
 extends RefCounted
 ## 《脑雾》第一部 P1 内容层：序章《99%》+ 第一章 B3 实验层。
-## 编号对应设定文档“关卡依赖”(A..)、“线索与碎片”(C-/M-)。只通过 G 的接口做事。
+## 编号对应 design/p0_data.py（2026-12-09 身份线修订）的 ACTIONS(A..)、CLUES(C-)、FRAGS(M-)。只通过 G 的接口做事。
+## 台词按《脑雾》第一章文本表 v2（T-xxx，Drive 只读副本 2026-12-09）取用；S1 只接入通关必需的部分，其余沿用旧文本。
 
 var G
 const START_ROOM := "pod_in"
@@ -11,7 +12,7 @@ const FLASH_SECS := 25.0     # 可玩闪回时长
 # ---------------------------------------------------------------- 房间与热区（1920×1080）
 const ROOMS := {
 	"pod_in": {"bg": "res://art/bg/bg_pod_inside", "back": "", "spots": {
-		"wrist": Rect2(0, 720, 470, 360), "terminal": Rect2(1230, 330, 240, 450), "lever": Rect2(1680, 140, 210, 640)}},
+		"wrist": Rect2(0, 720, 470, 360), "rwrist": Rect2(940, 760, 560, 320), "terminal": Rect2(1230, 330, 240, 450), "lever": Rect2(1680, 140, 210, 640)}},
 	"lab": {"bg": "res://art/bg/bg_lab", "back": "", "spots": {
 		"pod": Rect2(700, 300, 450, 420), "plate": Rect2(800, 735, 220, 140), "terminal": Rect2(1260, 420, 200, 380),
 		"door_obs": Rect2(57, 98, 276, 774), "door_cor": Rect2(1650, 126, 216, 770)}},
@@ -41,36 +42,53 @@ const ITEMS := {
 
 # ---------------------------------------------------------------- 记忆墙
 const WALL_BANDS := [["T1", "早年"], ["T2", "在明识时"], ["T3", "辞职后\n被带走前"], ["T4", "被带走后\n的四天"], ["T5", "今晚"], ["?", "时间不明"]]
-const WALL_OWNERS := [["L", "林霁"], ["J", "纪远山"], ["U", "无法确定"]]
+const WALL_OWNERS := [["L", "属于我"], ["J", "可能不属于我"], ["U", "暂时无法判断"]]   # T-WALL-01
+# 组一（A1D）：成员 + 每张的决定性证据（p0_data FRAG_EVID）合起来就是锁定门槛
 const GROUPS := {
-	"G1": {"label": "组一", "members": ["M-01", "M-02", "M-03", "M-04"], "evidence": ["C-019", "C-010", "C-017", "C-013", "C-014", "C-015"],
-		"lock": "这些是我的。至少这些是我的。"},
+	"G1": {"label": "组一", "members": ["M-0A", "M-01", "M-02", "M-03", "M-04"],
+		"evidence": ["C-015", "C-004", "C-019", "C-010", "C-017", "C-013", "C-014"],
+		"lock": "这些，现在看来是我的。\n……现在看来。"},
 	"G2": {"label": "组二", "members": ["M-05", "M-06", "M-11", "M-12"], "evidence": ["C-02C", "C-024"], "lock": ""},
 }
+# 卡面标题按文本表 T-MEM-*（不暴露答案）
 const FRAGS := {
-	"M-01": {"name": "天花板的灯\n“07号，放松”", "group": "G1", "ans": "T5|L", "img": "res://art/fr/fr_m01",
+	"M-0A": {"name": "一张表格", "group": "G1", "ans": "?|L", "img": "",
+		"lines": ["（一张表格。表头被雾遮住了。）", "我的手，在写一个名字。"]},
+	"M-01": {"name": "天花板的灯", "group": "G1", "ans": "T5|L", "img": "res://art/fr/fr_m01",
 		"lines": ["灯。一格一格，从头顶掠过去。", "“07号，放松。”"]},
-	"M-02": {"name": "妈妈的语音\n“霁霁”", "group": "G1", "ans": "T4|L", "img": "res://art/fr/fr_m02",
+	"M-02": {"name": "一段语音", "group": "G1", "ans": "T4|L", "img": "res://art/fr/fr_m02",
 		"lines": ["妈妈　1月11日 20:16　未读", "“霁霁，周末回来吃饭吗？”"]},
-	"M-03": {"name": "两天前的宿舍\n柜门上的倒影", "group": "G1", "ans": "T4|L", "img": "res://art/bg/bg_dorm_d2",
+	"M-03": {"name": "柜门上的倒影", "group": "G1", "ans": "T4|L", "img": "res://art/bg/bg_dorm_d2",
 		"lines": ["两天前。灯亮着，门开着。", "护卫在走廊开我的柜子。", "我在床板背面，用右手刻下第三道。"]},
-	"M-04": {"name": "楼道口\n身后的车", "group": "G1", "ans": "T4|L", "img": "res://art/fr/fr_m04",
+	"M-04": {"name": "楼道口", "group": "G1", "ans": "T4|L", "img": "res://art/fr/fr_m04",
 		"lines": ["傍晚。我站在楼道口。", "下着雨。江对岸是北岸的灯，起雾了。", "门口停着一辆车。", "车门开着。"]},
-	"M-05": {"name": "左手\n划火柴点烟", "group": "G2", "ans": "T1|J", "img": "res://art/fr/fr_m05",
+	"M-05": {"name": "一根火柴", "group": "G2", "ans": "T1|J", "img": "res://art/fr/fr_m05",
 		"lines": ["一只手划着火柴。", "左手。", "另一只手捏着火柴盒，手指上一枚旧戒指。", "窗外是码头的吊机。"]},
-	"M-06": {"name": "雨夜\n江边码头", "group": "G2", "ans": "?|U", "img": "res://art/fr/fr_m06",
+	"M-06": {"name": "雨声", "group": "G2", "ans": "?|U", "img": "res://art/fr/fr_m06",
 		"lines": ["雨。", "江边的码头，路灯在雨里化开。", "看不清是哪一岸，也看不出是哪一年。"]},
+	"M-12": {"name": "一个孩子的声音", "group": "G2", "ans": "T1|J", "img": "",
+		"lines": ["“爷爷——”", "（伸过去的那只手上，戴着一枚旧戒指。）"]},
 }
 
 # 第一章复原（A1E）
+# 第一章复原（A1E）：题目与选项按文本表 T-RES-K1e/K1c/K1a/K1b/K1d
+const QUIZ_TITLE := "把我知道的，一件一件对上。"
 const QUIZ := [
-	["我是__号受试者", ["03", "07", "09"]],
-	["这个舱原本是为____准备的", ["我自己", "纪衡", "苏婉"]],
-	["我在这里被关了__天", ["两", "四", "七"]],
-	["我是自愿来的吗", ["是", "不是，我拒绝过", "记不清"]],
+	["这具身体是谁？", ["林霁", "纪衡", "07 只是编号，不是名字", "无法判断"]],
+	["我是几号受试者？", ["01", "07", "J-01", "不知道"]],
+	["这个舱原本是为谁准备的？", ["林霁", "纪衡", "07", "另一个受试者"]],
+	["我在这里被关了几天？", ["两天", "三天", "四天", "一周"]],
+	["实验期间，我是否被强制接受过处置？", ["没有，一切按流程进行", "有，我拒绝服药后被强制给药", "无法判断，记录里只有空白的同意栏", "有，护卫按着我签了同意书"]],   # T-RES-K1d v2
 ]
-const QUIZ_ANS := "07|纪衡|四|不是，我拒绝过"
-const QUIZ_NEED := ["M-01", "C-010", "C-019", "C-014", "C-018", "C-01A"]
+const QUIZ_ANS := "林霁|07|纪衡|四天|有，我拒绝服药后被强制给药"
+# A1E 需要：G:G1 + 下面这些（p0_data ACTIONS A1E）
+const QUIZ_NEED := ["M-01", "C-010", "C-019", "C-014", "C-018", "C-01A", "C-015", "C-004"]
+
+# 终端（A03）：正确答案 07 + 供电中断
+const TERM_REASONS := ["供电中断", "人员终止", "程序完成"]
+const TERM_ID := "07"
+const TERM_REASON := "供电中断"
+const DEVLOG := "设备日志\n类型：转录　源：J-01 → 目标：07\n对齐度：0.91　模式：自动　开始：22:00"   # T-LAB-28
 
 const BREAKER_INIT := [true, true, true, false, false]
 const BREAKER_LABELS := ["照明-B3", "", "通风-B3", "", ""]
@@ -88,7 +106,8 @@ func init_state() -> void:
 	G.S = {"frags": [], "wall": {}, "locked": [], "c": {}, "out": false, "wrist": 0, "peeled": false,
 		"glasses": false, "card": false, "power_door": false, "power": false, "breaker": BREAKER_INIT.duplicate(),
 		"bstep": 0, "locker_open": false, "saw_code": false, "flash_n": 0, "sil": false, "fog_n": 0,
-		"wrong_code": 0, "playlist_n": 0, "met_door": false, "r1": false, "ended": false}
+		"wrong_code": 0, "playlist_n": 0, "met_door": false, "r1": false, "ended": false,
+		"left_free": false, "plate_n": 0, "term": 0, "term_wrong": 0, "face_n": 0, "obs_open": false, "cor_open": false}
 
 func after_load() -> void:
 	pass
@@ -214,35 +233,40 @@ func is_drag(room: String, id: String) -> bool:
 
 # ================================================================ 序章
 
+# 冷开场（S1 最简占位：黑屏字幕 + “07号，放松” + 闷响 + 黑屏；完整演出留到 S3）。不出现百分比，不出现“转录”。
+const INTRO := [
+	["（轮子压过地面的声音。有人在呼吸，很近。）", ""],     # T-OP-01
+	["“07号，放松。”", "vo_relax"],                       # T-OP-06（语音；缺配音文件时静音，只显示字幕）
+	["（一声闷响。所有声音同时断了。）", "sfx_thump_far"],   # T-OP-16
+]
+
 func start() -> void:
 	intro_running = true
 	G.goto("pod_in", false)
 	G.block(true)
 	G.overlay = {"kind": "intro", "target": ""}
 	G.set_hud(false)
+	G.ev("A00")
 	var r: ColorRect = G._ov_panel(Color(0, 0, 0, 1))
 	if not G.fast:
-		var lines := ["（呼吸机的声音。一下，一下。）", "（远处一声闷响，隔着两层楼传下来。）", "（机器停了。）",
-			"对齐程序　自动模式", "转录进度　97%", "98%", "99%"]
-		var y := 300
 		G.ambience("sfx_ventilator", -8.0)
-		var li := 0
-		for l in lines:
-			if li == 1:
-				G.sfx("sfx_thump_far", -2.0)
-			elif li == 2:
+	var y := 330
+	for it in INTRO:
+		if it[1] != "" and not G.fast:
+			if it[1] == "sfx_thump_far":
 				G.ambience("", 0.0)
-				G.sfx("sfx_machine_stop", -6.0)
-			li += 1
-			var lab: Label = G.make_label(l, Vector2(0, y), Vector2(1920, 70), 44 if l.begins_with("（") else 52, Color(0.75, 0.8, 0.78))
-			lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			r.add_child(lab)
-			y += 70 if not l.begins_with("（机器") else 110
-			await G.wait(1.6 if l.begins_with("（") else 1.0)
+			G.sfx(it[1], -2.0)
+		var lab: Label = G.make_label(it[0], Vector2(0, y), Vector2(1920, 70), 44 if it[0].begins_with("（") else 52, Color(0.75, 0.8, 0.78))
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		r.add_child(lab)
+		y += 110
+		if not G.fast:
+			await G.wait(2.0)
+	if not G.fast:
 		await G.wait(0.6)
 		for c in r.get_children():
 			c.queue_free()
-		await G.wait(3.0)
+		await G.wait(2.5)
 		r.add_child(G.make_btn("点击", Rect2(810, 480, 300, 120), func(): _after_intro(), 48))
 		G.block(false)
 	else:
@@ -253,8 +277,13 @@ func _after_intro() -> void:
 	intro_running = false
 	G.clear_overlay(); G.overlay = null
 	G.goto("pod_in")
-	# A00 苏醒：M-01
-	await G.fragment("M-01", FRAGS["M-01"].img, FRAGS["M-01"].lines, ["……有人在叫我？"])
+	# A00：冷开场本身就是 M-01（现场版），进记忆墙，之后可无限回听
+	if not G.S.frags.has("M-01"):
+		G.S.frags.append("M-01")
+	G.set_wall_btn(true)
+	G.set_wall_new(true)
+	await G.says(["（嗡——是灯管镇流器的声音。远处有水在滴。）", "……我叫什么？"])   # T-PR-01、T-PR-02
+	G.save_game()
 
 # ================================================================ 进房间
 
@@ -266,6 +295,11 @@ func on_enter(room: String) -> void:
 		"lab":
 			_plate_patch(Vector2(848, 778), 34)
 		"cu_plate":
+			G.S.plate_n += 1
+			if G.S.plate_n == 1:
+				_plate_first()
+			elif not G.S.peeled:
+				_plate_again()
 			if G.S.peeled:
 				G.patch_sprite("res://art/cu/cu_nameplate_peeled", Vector2.ZERO)
 				G.patch_label("纪　衡", Vector2(765, 450), 130, Color(0.62, 0.64, 0.62, 0.85))
@@ -289,6 +323,17 @@ func on_enter(room: String) -> void:
 			G.set_blur(0.6)
 			G.S.saw_code = true            # A13：知道物品柜密码
 			_refl_grid()
+
+func _plate_first() -> void:
+	# A02：第一次看铭牌 → M-0A
+	await G.wait(0.1)
+	await G.say("铭牌上贴着一张纸签，手写的：林霁。")          # T-LAB-03
+	await G.fragment("M-0A", FRAGS["M-0A"].img, FRAGS["M-0A"].lines, ["林霁……", "是我吗？"])   # T-LAB-04
+	G.ev("A02")
+
+func _plate_again() -> void:
+	await G.wait(0.1)
+	await G.say("纸签是新贴的，胶还没干透。标签的边翘起来了。")   # T-LAB-05（漏撕兜底）
 
 func _plate_patch(pos: Vector2, fs: int) -> void:
 	if G.S.peeled:
@@ -335,38 +380,62 @@ func on_tap(room: String, id: String) -> void:
 	match [room, id]:
 		# ---------------- 序章：舱内
 		["pod_in", "wrist"]:
-			if G.S.wrist == 0:
+			if G.S.left_free:
+				await G.say("左手松开了。")
+			elif G.S.wrist == 0:
 				G.S.wrist = 1
 				G.sfx("sfx_tongue_stuck", -4.0)            # 机械扣卡住的金属声
 				G.nudge()                                   # 拽了一下，扣件晃了晃，没开
-				await G.say("约束带。电磁扣已经松开了，左边这只是机械扣，还卡着。")
-				await G.say("右手边……好像有根拉杆。")
+				await G.say("起不来。手腕被绑着。")             # T-PR-05
+				await G.say("左边是机械扣，卡死了。旁边有根拉杆。")   # T-PR-06
 				G.glint(ROOMS["pod_in"].spots["lever"])
 			else:
 				G.S.wrist = 2
 				clue("C-002")
-				await G.say("勒痕很深，不是今天才有的。")
+				await G.say("勒痕很深，一圈压着一圈。不是今天才有的。")   # T-PR-07
+		["pod_in", "rwrist"]:
+			if not G.S.left_free:
+				G.sfx("sfx_tongue_stuck", -6.0)
+				G.nudge()
+				await G.say("够不着。右手被扣得死死的。")     # T-PR-09
+			elif not G.S.out:
+				# A01 后半：左手解开右腕钩扣（F-029b：只用动作，不配台词）
+				G.block(true)
+				G.S.out = true
+				clue("C-002")
+				G.sfx("sfx_buckle_clink", -2.0)
+				await G.wait(0.5)
+				G.block(false)
+				G.ev("A01")
+				await G.say("腿是软的。")                       # T-PR-11
+				G.goto("lab")
+				G.toast("第一章　B3 实验层")
 		["pod_in", "terminal"]:
-			clue("C-001")
-			await G.says(["屏幕已经黑了，余像里只剩一个数字。", "99。九十九什么？"])
+			await G.say("远处有一台终端。屏幕是黑的。")
 		["pod_in", "lever"]:
 			await G.say("释放杆。往下拉。")
 		# ---------------- 实验舱室
 		["lab", "pod"]:
-			await G.say("我刚从里面出来。约束带还垂着。")
+			await G.say("我刚才就躺在这里面。")                  # T-LAB-01
 		["lab", "plate"]:
 			G.goto("cu_plate")
 		["lab", "terminal"]:
-			await G.say("黑的。线缆一直爬进天花板……接到哪儿去了？")
+			await _terminal()
 		["lab", "door_obs"]:
-			G.goto("obs")
+			if G.S.obs_open:
+				G.goto("obs")
+			else:
+				await G.say("门把手不动。门上的小窗里，是另一个房间。")   # T-LAB-31
 		["lab", "door_cor"]:
-			G.goto("corridor")
+			if G.S.cor_open:
+				G.goto("corridor")
+			else:
+				await G.say("锁着。门边有个刷卡器，指示灯还亮着。")   # T-LAB-33
 		["cu_plate", "label"]:
 			if G.S.peeled:
-				await G.say("原来刻在下面的名字：纪衡。")
+				await G.says(["纪衡……是刻上去的。", "林霁，是后来贴上去的。"])   # T-LAB-09 v2
 			else:
-				await G.say("“林霁”。这张标签是后来贴上去的，边角翘起来了。")
+				await G.say("纸签是新贴的，胶还没干透。标签的边翘起来了。")   # T-LAB-05
 		# ---------------- 观察室
 		["obs", "log"]:
 			clue("C-011")
@@ -416,7 +485,7 @@ func on_tap(room: String, id: String) -> void:
 			if not G.S.met_door:
 				G.S.met_door = true
 				clue("C-013")
-				await G.say("插销在门外面。")
+				await G.say("插销在门外面。")   # T-COR-02 v2
 			G.goto("dorm")
 		["corridor", "locker"]:
 			if G.S.locker_open:
@@ -427,7 +496,7 @@ func on_tap(room: String, id: String) -> void:
 			if G.S.power_door:
 				G.goto("power")
 			else:
-				await G.say("门禁。要刷卡。")
+				await G.say("要刷卡。")
 		["corridor", "gate"]:
 			await _gate()
 		# ---------------- 宿舍
@@ -491,9 +560,9 @@ func on_tap(room: String, id: String) -> void:
 
 func _gate() -> void:
 	if not G.S.power:
-		await G.say("B3 大门。指示灯是红的。门禁断了电……锁死了。")
+		await G.say("大门的指示灯是黑的。没电。")                # T-COR-14
 	elif not G.S.locked.has("G1"):
-		await G.says(["灯绿了。", "可出去之前，我得先弄清楚：哪些记忆是我自己的。"])
+		await G.says(["门有电了。", "出去之前，我得先弄清楚，我到底知道些什么。"])   # T-COR-15 v2
 	else:
 		for n in QUIZ_NEED:
 			if not has_clue(n):
@@ -504,25 +573,25 @@ func _gate() -> void:
 # ================================================================ 拖动 / 长按
 
 func on_drag(room: String, id: String, d: Vector2) -> void:
-	if room == "pod_in" and id == "lever" and d.y >= 0.0 and G.S.wrist >= 1 and not G.S.out:
-		# A01 出舱
+	if room == "pod_in" and id == "lever" and d.y >= 0.0 and G.S.wrist >= 1 and not G.S.left_free and G.S.frags.has("M-01"):
+		# A01 前半：释放杆松开左腕
 		G.block(true)
-		G.S.out = true
+		G.S.left_free = true
 		G.sfx("sfx_lever")
-		clue("C-002")
 		await G.wait(0.3)
 		G.sfx("sfx_cuff_open", -2.0)                    # 咔——机械扣弹开
+		G.nudge()
 		G.block(false)
-		await G.says(["咔——机械扣弹开了。", "我叫林霁。", "……我叫林霁。"])
-		G.goto("lab")
-		G.toast("第一章　B3 实验层")
-	elif room == "cu_plate" and id == "label" and not G.S.peeled:
-		# A17 撕开铭牌
+		await G.say("——松了。")                          # T-PR-08
+	elif room == "cu_plate" and id == "label" and not G.S.peeled and G.S.frags.has("M-0A") and d.x > 0.0:
+		# A17 撕开铭牌（要先看过铭牌 M-0A；向右拖）
 		G.S.peeled = true
 		G.sfx("sfx_tape_peel")
 		clue("C-010")
 		G.goto("cu_plate", false)
-		await G.says(["纪衡。我不认识这个人。", "……我应该不认识。"])
+		await G.say("下面还有字。刻在金属上的。")            # T-LAB-06
+		await G.fragment("M-12", FRAGS["M-12"].img, FRAGS["M-12"].lines, ["……那不是我的声音。", "那个孩子，我不认识他。"])   # T-LAB-08
+		G.ev("A17")
 
 func on_hold_start(room: String, id: String) -> void:
 	if room == "obs" and id == "monitor" and G.fog_enabled:
@@ -607,6 +676,17 @@ func on_flash_end() -> void:
 # ================================================================ 道具
 
 func use_item(room: String, item: String, target: String) -> bool:
+	if room == "lab" and target == "door_cor" and item == "keycard":
+		# A04 刷开右门，进走廊
+		G.S.cor_open = true
+		G.sfx("sfx_card_ok")
+		G.ev("A04")
+		await G.say("滴。绿了。")                        # T-LAB-34
+		G.goto("corridor")
+		return true
+	if room == "lab" and target == "terminal" and item == "badge":
+		await _compare()
+		return true
 	if room == "corridor" and target == "power_door" and item == "keycard":
 		# A1A
 		G.S.power_door = true
@@ -638,7 +718,7 @@ func on_item_view(id: String) -> void:
 			else:
 				await G.say("南岸江景小区。我家。")
 		"badge":
-			await G.say("明识认知实验室　交互研究员　林霁")
+			await G.says(["明识认知实验室　林霁　交互设计组　工号 MS-2186", "照片上的人，眉尾有颗小痣。" if G.S.glasses else "林霁。照片上的人戴着眼镜，在笑。"])   # T-LCK-04/05/06
 		"keycard":
 			await G.say("实验员门卡。")
 
@@ -689,6 +769,8 @@ func on_panel(room: String, target: String, kind: String, answer: String) -> voi
 					G.phone_show("天气 · 江城\n1月11日 夜间　大雾黄色预警")
 		"breaker":
 			await _breaker(answer)
+		"terminal":
+			await _terminal_input(answer)
 		"quiz":
 			if answer == QUIZ_ANS:
 				# A1E 复原1 → A1F 打开 B3 大门
@@ -697,11 +779,14 @@ func on_panel(room: String, target: String, kind: String, answer: String) -> voi
 				G.block(true)
 				await G.wait(0.3)
 				G.block(false)
-				await G.says(["07是我。", "（大门打开了。）", "纪衡。苏婉。纪先生。这些名字我一个都不认识。", "可我为什么记得那根火柴？"])
+				G.ev("A1E")
+				await G.says(["这具身体是林霁。", "07，是我。"])            # T-RES-03 v2
+				await G.says(["门开了。", "工牌上的人是我。", "可那个孩子喊的是爷爷。", "……为什么我记得他的声音？"])   # T-END-01..04 v2
 				G.end_game()
-				G.show_end(["第一章　完", "B3 大门开了。往上是 B2 研究层。", "（试玩版到这里结束）"])
+				G.show_end(["第一章　完", "（S1 试玩版到这里结束）"])
 			else:
 				G.quiz_msg("有些地方不对。")
+				G.cnt("quiz_wrong")
 
 func _breaker(a: String) -> void:
 	var st: Array = G.S.breaker
@@ -755,8 +840,6 @@ func band_label(code: String) -> String:
 	return code
 
 func owner_label(code: String) -> String:
-	if code == "J":
-		return "纪远山" if has_clue("C-02C") else "另一个人"
 	for o in WALL_OWNERS:
 		if o[0] == code:
 			return o[1]
@@ -770,15 +853,23 @@ func frag_info(m: String) -> Dictionary:
 		if G.S.frags.has(x):
 			got += 1
 	var gl: String = g.label
-	if got < g.members.size():
+	var miss: int = g.members.size() - got
+	if miss == 1 and f.group == "G1":
+		gl += "（还差一张）"                 # T-WALL-04（组一缺 M-0A）
+	elif miss > 1:
 		gl += "（还缺碎片）"
 	return {"name": f.name, "group": f.group, "group_label": gl}
 
 func check_group(gid: String) -> String:
 	var g: Dictionary = GROUPS[gid]
+	var miss := 0
 	for m in g.members:
 		if not G.S.frags.has(m):
-			return "已放置。这一组还有碎片没找到，找齐后再一起核对。"
+			miss += 1
+	if miss == 1 and gid == "G1":
+		return "已放置。这一组还差一张。"
+	elif miss > 1:
+		return "已放置。这一组还有碎片没找到，找齐后再一起核对。"
 	var wrong := 0
 	for m in g.members:
 		if not G.S.wall.has(m):
@@ -788,7 +879,7 @@ func check_group(gid: String) -> String:
 	if wrong == 0:
 		for e in g.evidence:
 			if not has_clue(e):
-				return "我还说不清凭什么。再找找证据。"
+				return "还缺能证明它们的东西。"            # T-WALL-03
 		G.S.locked.append(gid)
 		G.save_game()
 		return g.lock
@@ -797,4 +888,112 @@ func check_group(gid: String) -> String:
 	return "……还拼不起来。"
 
 func replay_fragment(m: String) -> void:
+	if m == "M-01":
+		G.cnt("m01_replay")                      # 试玩记录：回听“07号，放松”
+		G.sfx("vo_relax", -2.0)
 	await G.fragment(m, FRAGS[m].img, FRAGS[m].lines, [], true)
+
+# ================================================================ 终端（A03 / A05 / A06）
+
+func _terminal() -> void:
+	match int(G.S.term):
+		0:
+			G.S.face_n += 1
+			if G.S.glasses:
+				await G.say("看清了。……这张脸，我说不上来熟不熟。")   # T-LAB-12
+			elif G.S.face_n == 1:
+				await G.says(["黑屏上有一张脸。糊的。", "我连自己的脸都看不清。"])   # T-LAB-10
+			else:
+				await G.say("它跟着我动。那就是我。")             # T-LAB-11
+			_term_black()
+		1:
+			if G.S.term_wrong >= 3:
+				await G.say("编号……刚才那个声音叫过我。")       # T-LAB-24（玩家点了才出，不自动弹）
+			_term_session()
+		_:
+			if G.S.c.has("C-004"):
+				await G.says(["这具身体是林霁。", "那我呢？"])     # T-LAB-14
+			_term_black()
+
+func _term_black() -> void:
+	var opts := {"clear": G.S.glasses, "wake": int(G.S.term) == 0,
+		"compare": G.S.glasses and G.has("badge"), "devlog": int(G.S.term) == 2}
+	if int(G.S.term) == 2 and G.S.c.has("C-003"):
+		opts["log_text"] = DEVLOG
+	G.open_terminal("black", opts)
+
+func _term_session() -> void:
+	G.open_terminal("session", {"reasons": TERM_REASONS})
+
+func _terminal_input(a: String) -> void:
+	match a:
+		"wake":
+			G.close_ui()
+			G.S.term = 1
+			clue("C-001")
+			G.sfx("sfx_term_hum", -6.0)
+			await G.say("还有一点电。")                      # T-LAB-15
+			_term_session()
+			G.ev("C-001")
+			G.save_game()
+		"compare":
+			await _compare()
+		"devlog":
+			if not G.S.glasses:
+				G.close_ui()
+				await G.say("屏幕底下还留着一排小字。看不清。")   # T-LAB-27
+				return
+			# A06（可选）：戴眼镜读设备日志——“转录”二字第一次出现
+			var first: bool = not G.S.c.has("C-003")
+			clue("C-003")
+			G.cnt("devlog")
+			G.close_ui()
+			_term_black()
+			if first:
+				G.ev("A06")
+				await G.wait(0.1)
+				await G.says(["转录。把什么，转到什么里？", "J-01 是谁？"])   # T-LAB-29
+		_:
+			# 核对会话信息：编号 + 中断原因
+			var parts := a.split("|")
+			var id_ok: bool = parts.size() == 2 and parts[0].is_valid_int() and int(parts[0]) == int(TERM_ID)
+			var rs_ok: bool = parts.size() == 2 and parts[1] == TERM_REASON
+			if id_ok and rs_ok:
+				# A03 完成：会话结束，观察室门释放
+				G.S.term = 2
+				G.S.obs_open = true
+				G.ev("A03")
+				G.sfx("sfx_relay_unlock", -2.0)
+				await G.term_done(["会话已结束", "舱室内门已释放"])   # T-LAB-25
+				G.close_ui()
+				await G.says(["07。", "它认了。"])             # T-LAB-26
+				G.save_game()
+				return
+			var msgs := []
+			if not id_ok:
+				msgs.append("受试者编号与会话不符")              # T-LAB-22
+				G.cnt("term_wrong_id")
+			if not rs_ok:
+				msgs.append("中断原因与设备记录不符")            # T-LAB-23
+				G.cnt("term_wrong_reason")
+			G.S.term_wrong += 1
+			G.sfx("sfx_breaker_trip", -14.0)
+			G.term_msg("\n".join(msgs))
+
+func _compare() -> void:
+	# A05：戴眼镜，拿工牌照片对照终端黑屏里的脸 → C-004
+	if not G.S.glasses:
+		G.close_ui()
+		await G.say("看不清。屏幕上的脸是糊的。")
+		return
+	if not G.has("badge") or not has_clue("C-015"):
+		return
+	G.close_ui()
+	G.show_compare()
+	var first: bool = not G.S.c.has("C-004")
+	clue("C-004")
+	G.cnt("compare")
+	if first:
+		G.ev("A05")
+	await G.says(["眉骨，鼻梁，左边眉尾那颗小痣。", "是同一个人。"])   # T-LAB-13
+	G.save_game()

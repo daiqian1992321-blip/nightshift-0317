@@ -19,7 +19,7 @@ for f in FACTS:
 # 碎片数量
 from collections import Counter
 own=Counter(m[5] for m in FRAGS)
-if (len(FRAGS),own['L'],own['J'],own['U'])!=(24,12,8,4): errs.append(f"碎片数量不对 {len(FRAGS)} {dict(own)}")
+if (len(FRAGS),own['L'],own['J'],own['U'])!=(25,13,8,4): errs.append(f"碎片数量不对 {len(FRAGS)} {dict(own)}")
 route=Counter(m[7] for m in FRAGS if m[5]=="J")
 if route["目录有"]!=route["目录无"]: errs.append(f"纪远山碎片进入途径不平衡 {dict(route)}")
 for m in FRAGS:
@@ -67,7 +67,7 @@ for a in ACTIONS:
 for a in ACTIONS:
     for r in a[3]:
         if first.get(r,0)>a[1]: errs.append(f"{a[0]} 需要更晚章节的 {r}")
-OPTIONAL={"A18","A3D"}
+OPTIONAL={"A18","A3D","A06"}  # A06 读终端设备日志，2026-12-09 加入
 for a in ACTIONS:
     if a[0] in OPTIONAL:
         for x in a[4]:
