@@ -10,6 +10,9 @@
 - 手机横屏（iPhone）为主，网页版先行；Godot 4.7 + 自写点触框架，不用 Popochiu。
 - 美术：Claude 写提示词 → Jack 转交 ChatGPT 出图 → 存 Drive → Claude 验收入库。每轮 ≤6 张，色彩基准图确认前不批量出图。
 
+## 系列设计规范（不可变更；Jack 2026-12-09 确认并「授权执行」写入）
+- 《脑雾》系列不可变更的设计规范：角色可以不可靠，推理规则不能不可靠。有效证据只来自可复查的物件、纸质记录和记忆回放；独白和手记里“不像她”的内容只做叙事呼应，不提供谜题答案。
+
 ## 位置
 - 设定文档（Claude Docs）：https://claude.ai/artifact/72KMNQwj74cKMvCewTeFTe
   主稿 v0.3（P0 冻结）、总设定表、线索与碎片、关卡依赖、第一章剧本。
@@ -44,6 +47,16 @@ python3 naowu-src/tools/web_post.py .               # 必跑：沿用《三病�
 - 早先的盘点 `design/ui_inventory.md` 仍可参考。
 - `naowu-ui/`（程序做的 A 档案纸 / B 冷金属两套基准页）**已停止**，仅存档，不再修改，也不作为风格依据。源 `tools/ui_bench/`。
 - 下一步：等 GPT 出界面视觉稿 → Jack 定稿 → Claude 按清单验收尺寸/状态、接入、调手感，写成“资产基准”记进本文件。
+
+## S1 身份线、门槛、证据依赖（2026-12-09，等 Jack iPhone 通关）
+- 任务卡：Drive 脑雾/“脑雾_任务卡S1_身份线门槛证据依赖 v2（2026-12-09）”。数据唯一来源 naowu_P0_data_20261209.zip（已覆盖 design/p0_data.py、check.py）；文本唯一来源 Drive“脑雾_第一章文本表 v2 只读副本”（正本在 Claude Sheets），代码里按 T-xxx 编号注释。
+- 发布在 `naowu-s1/` → https://daiqian1992321-blip.github.io/nightshift-0317/naowu-s1/ 。`naowu/`、`naowu-v2/` 没动。`naowu-src` 现在是 S1 源码；v2 源码在提交 5a74800。
+- 构建：`build_web.sh naowu-src naowu-s1 tests/walkthrough.gd` 然后 `web_post.py . naowu-s1`。
+- 新增：冷开场占位（INTRO，配音 vo_relax 还没有，缺文件静音只显示字幕）；舱内右腕钩扣 rwrist（左腕 left_free 后才能解，不配台词）；铭牌 M-0A / 撕标签 M-12；终端 `G.open_terminal`（黑屏 / 会话界面，答案 07 + 供电中断）、`G.show_compare`（C-004 对照，占位文字）；左门 obs_open、右门刷卡 cor_open；复原 5 题（K1e 在前）；常驻“提示”按钮去掉，菜单“辅助模式”（settings.assist）；`G.text_log` 记录所有显示过的文字（测试查“转录”）。
+- 门槛对照：测试 `GATES` ↔ p0_data ACTIONS，`python3 tools/check_gates.py` 核对并生成 `design/s1_gate_table.md`（23 条全一致）。
+- 试玩记录：localStorage `naowu_s1_log`，结束页显示汇总（终端输错编号/原因次数、回听 M-01、读设备日志、对照照片、辅助模式）。
+- 交付截图脚本 `tests/s1_shots.gd`（图在 user://s1_shots/）。
+- 留给后续：完整冷开场（S3）、记忆墙状态流转与手记（S2）、完整文本（S4，观察室/宿舍等大部分台词还是旧文本）、正式美术与音效（S5：M-0A/M-12 静帧、工牌照片与反光的脸要能看出左眉尾小痣）。
 
 ## 界面 v2 接入（2026-12-08，等 Jack 确认）
 - 发布在 `naowu-v2/`（基于声音版；`naowu/` 原版没动）。源素材：Drive 脑雾/待导入/界面 ui1_*/ui2_*/ui3_*（21 张），`python3 tools/cut_ui2.py <原图目录> .` 切成 `art/ui2/`（121 个）。

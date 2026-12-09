@@ -27,6 +27,10 @@ var flash_total := 1.0
 var _flash_last_ms := 0
 var started := false       # 已离开标题
 var dbg := false           # 网址带 ?dbg 时在控制台打印输入轨迹（排查用）
+var assist := false        # 辅助模式（菜单开关，默认关）：打开后常驻框出可点的地方
+var text_log: Array = []   # 玩家看到过的所有文字（测试用：检查某些字在某一步之前没出现过）
+var rec := {"n": {}, "ev": []}   # 试玩匿名记录（只记操作和时间）
+var _t0 := 0
 
 # 节点
 var world: Node2D
@@ -174,6 +178,8 @@ func make_btn(text: String, rect: Rect2, cb: Callable, fs := 40) -> Control:
 func make_label(text: String, pos: Vector2, size: Vector2, fs := 40, col := Color(0.88, 0.9, 0.88)) -> Label:
 	var l := Label.new()
 	l.text = text; l.position = pos; l.size = size
+	if text != "":
+		text_log.append(text)
 	l.add_theme_font_size_override("font_size", fs)
 	l.add_theme_color_override("font_color", col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -184,7 +190,7 @@ func _build_ui() -> void:
 	ui = CanvasLayer.new(); ui.layer = 10; add_child(ui)
 	hud = Control.new(); hud.size = Vector2(VW, VH); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(hud)
 	# 电脑叠加版（画面内，没有黑边时用）：右上 记忆墙/提示/菜单，左下 背包，右下 返回
-	btn_wall = img_btn("btn_wall", "btn_wall_p", Rect2(1186, 30, 240, 88), func(): open_wall(), "记忆墙", 34, INK_LIGHT, Vector2(0.32, 0.94)); hud.add_child(btn_wall)
+	btn_wall = img_btn("btn_wall", "btn_wall_p", Rect2(1412, 30, 240, 88), func(): open_wall(), "记忆墙", 34, INK_LIGHT, Vector2(0.32, 0.94)); hud.add_child(btn_wall)
 	btn_hint = img_btn("btn_hint", "btn_hint_p", Rect2(1432, 30, 220, 88), func(): show_hints(), "提示", 34, INK_LIGHT, Vector2(0.34, 0.94)); hud.add_child(btn_hint)
 	btn_menu = img_btn("btn_menu", "btn_menu_p", Rect2(1658, 30, 222, 88), func(): open_menu(), "菜单", 34, INK_LIGHT, Vector2(0.34, 0.94)); hud.add_child(btn_menu)
 	btn_inv = img_btn("btn_inv", "btn_inv_p", Rect2(30, 958, 240, 90), func(): toggle_inv(), "背包", 34, INK_LIGHT, Vector2(0.34, 0.94)); hud.add_child(btn_inv)
@@ -261,7 +267,7 @@ func _on_resize() -> void:
 	var lx := side / 2.0 - 85.0
 	var rx := side + VW + side / 2.0 - 85.0
 	_place_side("back", lx, top + 30); _place_side("inv", lx, top + VH - 180)
-	_place_side("menu", rx, top + 30); _place_side("hint", rx, top + 200); _place_side("wall", rx, top + 370)
+	_place_side("menu", rx, top + 30); _place_side("wall", rx, top + 200)
 	if ui and started:
 		refresh_hud()
 	elif ui:
@@ -269,7 +275,7 @@ func _on_resize() -> void:
 
 func set_hud(on: bool) -> void:
 	_hv("menu", on)
-	_hv("hint", on)
+	_hv("hint", false)            # 常驻“提示”按钮已去掉（S1），改为菜单里的辅助模式
 	_hv("inv", on)
 	_hv("wall", on and S.get("frags", []).size() > 0)
 	_hv("back", on and C.room_back(room) != "")
@@ -282,6 +288,20 @@ func refresh_hud() -> void:
 		_hv("wall", false); _hv("inv", false); _hv("menu", false)
 		_hv("back", started and overlay == null and C.room_back(room) != "" and C.room_back(room) != "__flash")
 	held_label.text = ("拿着：" + C.item_name(selected)) if selected != "" else ""
+	refresh_assist()
+
+func refresh_assist() -> void:
+	## 辅助模式：没有弹出层时，常驻框出当前房间可点的地方
+	if hint_layer == null:
+		return
+	for c in hint_layer.get_children():
+		if c.has_meta("assistbox"):
+			c.queue_free()
+	if not (assist and started and overlay == null and room != ""):
+		return
+	for r in C.visible_spots(room):
+		var b := _corner_box(r, hint_layer)
+		b.set_meta("assistbox", true)
 
 
 # ================================================================ 标题 / 菜单 / 结局
@@ -343,10 +363,11 @@ func open_menu() -> void:
 	set_hud(false)
 	var r := _ov_panel(Color(0, 0, 0, 0.78))
 	tex_rect("menu_panel", Rect2(460, 150, 1000, 602), r)
-	r.add_child(make_btn("继续游戏", Rect2(700, 250, 520, 140), func(): close_ui(), 42))
-	_fog_toggle(r, Vector2(800, 430))
-	r.add_child(make_btn("回到标题", Rect2(700, 570, 520, 140), func(): save_game(); clear_overlay(); show_title(), 42))
-	var l := make_label("雾视关闭后：观察室的监视器不能长按注视，其余照常。主线不受影响。", Vector2(360, 800), Vector2(1200, 120), 30, Color(0.62, 0.66, 0.66))
+	r.add_child(make_btn("继续游戏", Rect2(700, 200, 520, 130), func(): close_ui(), 42))
+	_fog_toggle(r, Vector2(757, 350))
+	_toggle(r, Vector2(757, 470), "辅助模式", func(): return assist, func(): assist = not assist; save_settings(); ev("assist", assist))
+	r.add_child(make_btn("回到标题", Rect2(700, 600, 520, 130), func(): save_game(); clear_overlay(); show_title(), 42))
+	var l := make_label("雾视关闭后：观察室的监视器不能长按注视，其余照常。\n辅助模式打开后：画面里能点的地方会一直框出来。", Vector2(360, 790), Vector2(1200, 140), 30, Color(0.62, 0.66, 0.66))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(l)
 
 func toggle_fog_setting() -> void:
@@ -358,11 +379,13 @@ func show_end(lines: Array) -> void:
 	set_hud(false)
 	var r := _ov_panel(Color(0, 0, 0, 1))
 	_ov_image(r, "res://art/bg/bg_end", 0.55)
-	var y := 300
+	var y := 200
 	for l in lines:
-		var lab := make_label(l, Vector2(0, y), Vector2(VW, 90), 56 if y == 300 else 40, Color(0.8, 0.84, 0.82))
+		var lab := make_label(l, Vector2(0, y), Vector2(VW, 90), 56 if y == 200 else 40, Color(0.8, 0.84, 0.82))
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(lab)
-		y += 110
+		y += 100
+	var sm := make_label(log_summary(), Vector2(160, y + 10), Vector2(VW - 320, 200), 26, Color(0.6, 0.64, 0.62))
+	sm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(sm)
 	r.add_child(img_btn("end_btn", "end_btn_p", Rect2(740, 820, 440, 126), func(): clear_overlay(); show_title(), "回到标题", 42))
 
 
@@ -470,6 +493,9 @@ func ambience(name: String, db := -12.0) -> void:
 
 func new_game() -> void:
 	S = {}; inv = []; selected = ""; fog = 0.0; fog_holding = false; flash_left = -1.0
+	text_log = []
+	rec = {"n": {}, "ev": []}; _t0 = Time.get_ticks_msec()
+	ev("start", assist)
 	C.init_state()
 	started = true
 	await C.start()
@@ -643,6 +669,7 @@ func tap(pos: Vector2) -> void:
 			await say("用不上。")
 	else:
 		await C.on_tap(room, hit)
+	refresh_assist()
 
 func _tap_ring(pos: Vector2, hit: bool) -> void:
 	## 点按反馈：落点出现金属圈，点到东西时亮、点空时淡
@@ -769,6 +796,7 @@ func _on_catcher_input(e: InputEvent) -> void:
 		catcher.accept_event()
 
 func say(text: String) -> void:
+	text_log.append(text)
 	_d("say "+text)
 	sub.text = text
 	sub_panel.visible = true
@@ -1209,19 +1237,28 @@ func open_quiz(qs: Array) -> void:
 	set_hud(false)
 	var r := _ov_panel(Color(0.02, 0.02, 0.03, 0.96))
 	_ov_image(r, "res://art/ui/ui_wall_bg", 0.45)
-	_center(r, make_label("出去之前，我得先弄清楚。", Vector2(0, 20), Vector2(VW, 70), 44, Color(0.92, 0.88, 0.8)))
+	_center(r, make_label(C.QUIZ_TITLE, Vector2(0, 16), Vector2(VW, 70), 42, Color(0.92, 0.88, 0.8)))
 	var picks := {}
+	var rh: float = min(186.0, 770.0 / qs.size())       # 行高：题多就压扁
+	var nopt := 0
+	for q in qs:
+		nopt = max(nopt, q[1].size())
+	var ow: float = min(370.0, (1880.0 - 560.0) / nopt - 12.0)
 	for i in qs.size():
 		var q: Array = qs[i]
-		var y := 106 + i * 186
-		var ql := make_label(q[0], Vector2(80, y), Vector2(640, 160), 38, Color(0.92, 0.9, 0.84))
+		var y := int(96 + i * rh)
+		var ql := make_label(q[0], Vector2(60, y), Vector2(480, rh - 16), 32 if qs.size() > 4 else 38, Color(0.92, 0.9, 0.84))
 		ql.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		ql.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95)); ql.add_theme_constant_override("shadow_offset_y", 2)
 		r.add_child(ql)
 		var btns: Array = []
 		for j in q[1].size():
 			var opt: String = q[1][j]
-			var b := paper_btn("opt", Rect2(730 + j * 390, y + 4, 370, 156), func(): pass, opt, 32)
+			var ofs := 32 if opt.length() <= 8 else (24 if opt.length() <= 12 else 20)
+			var b := paper_btn("opt", Rect2(560 + j * (ow + 12), y + 2, ow, rh - 12), func(): pass, opt, ofs)
+			var tl = b.get_node_or_null("Text")
+			if tl and opt.length() > 8:
+				tl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 			btns.append(b)
 			r.add_child(b)
 		for j in btns.size():
@@ -1232,15 +1269,120 @@ func open_quiz(qs: Array) -> void:
 				for o in btns:
 					o.texture_normal = ui_tex("opt"); o.texture_hover = o.texture_normal
 				b.texture_normal = ui_tex("opt_sel"); b.texture_hover = b.texture_normal)
-	_quiz_msg = make_label("", Vector2(80, 900), Vector2(1100, 70), 38, Color(1.0, 0.72, 0.62))
+	_quiz_msg = make_label("", Vector2(80, 910), Vector2(1080, 70), 38, Color(1.0, 0.72, 0.62))
 	_quiz_msg.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95)); _quiz_msg.add_theme_constant_override("shadow_offset_y", 2)
 	r.add_child(_quiz_msg)
-	r.add_child(paper_btn("opt_submit", Rect2(1180, 880, 400, 120), func():
+	r.add_child(paper_btn("opt_submit", Rect2(1180, 890, 400, 120), func():
 		var ans := []
 		for i in qs.size():
 			ans.append(picks.get(i, ""))
 		await panel_submit("quiz", "|".join(ans)), "就是这样", 38))
-	r.add_child(paper_btn("pbtn_close", Rect2(1600, 880, 300, 122), func(): close_ui(), "再想想", 32))
+	r.add_child(paper_btn("pbtn_close", Rect2(1600, 890, 300, 122), func(): close_ui(), "再想想", 32))
+
+# ================================================================ 实验舱终端（A03/A05/A06）
+## mode: "black" 黑屏（反光的脸；底部电子墨水设备日志）/ "session" 会话界面（核对编号与中断原因）
+## 按钮都提交给内容层：wake / compare / devlog / "编号|原因"
+var _term_msg: Label
+var _term_id: Label
+var _term_screen: ColorRect
+
+func open_terminal(mode: String, opts: Dictionary) -> void:
+	_d("terminal " + mode)
+	overlay = {"kind": "terminal", "target": mode}
+	set_hud(false)
+	var r := _ov_panel(Color(0.02, 0.02, 0.02, 0.9))
+	var scr := ColorRect.new(); scr.position = Vector2(330, 60); scr.size = Vector2(1260, 720)
+	scr.color = Color(0.015, 0.02, 0.02) if mode == "black" else Color(0.05, 0.09, 0.08)
+	scr.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(scr); _term_screen = scr
+	var green := Color(0.62, 0.9, 0.72)
+	if mode == "black":
+		# 反光的脸（占位）：没戴眼镜是糊的
+		var face := make_label("（黑屏里映出一张脸）" if opts.get("clear", false) else "（黑屏里映出一张脸，糊的）", Vector2(0, 250), Vector2(1260, 80), 40, Color(0.5, 0.52, 0.52, 0.8 if opts.get("clear", false) else 0.45))
+		face.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; scr.add_child(face)
+		if opts.get("log_text", "") != "":
+			var lg := make_label(opts.log_text, Vector2(60, 470), Vector2(1140, 230), 30, Color(0.78, 0.8, 0.76))
+			scr.add_child(lg)
+		var bx := 330
+		if opts.get("wake", false):
+			var amber := make_btn("琥珀色按钮", Rect2(bx, 820, 400, 120), func(): panel_submit("terminal", "wake"), 36)
+			amber.modulate = Color(1.0, 0.75, 0.35); r.add_child(amber); bx += 420
+		if opts.get("compare", false):
+			r.add_child(make_btn("拿工牌照片对照", Rect2(bx, 820, 460, 120), func(): panel_submit("terminal", "compare"), 36)); bx += 480
+		if opts.get("devlog", false):
+			r.add_child(make_btn("看底下的小字", Rect2(bx, 820, 400, 120), func(): panel_submit("terminal", "devlog"), 36)); bx += 420
+	else:
+		for row in [["明识 · 实验控制终端", 30, 30], ["会话中断 · 进度 99%", 90, 52], ["请核对会话信息以结束会话", 170, 30]]:
+			scr.add_child(make_label(row[0], Vector2(50, row[1]), Vector2(760, 80), row[2], green))
+		var st := make_label("主供电：离线\n备用供电：已接入\n会话退出方式：未正常结束", Vector2(830, 24), Vector2(410, 150), 26, Color(0.95, 0.7, 0.4))
+		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; scr.add_child(st)
+		scr.add_child(make_label("受试者编号", Vector2(50, 250), Vector2(260, 70), 34, green))
+		var disp := ColorRect.new(); disp.color = Color(0, 0, 0, 0.6); disp.position = Vector2(310, 245); disp.size = Vector2(220, 76); scr.add_child(disp)
+		_term_id = make_label("", Vector2(310, 245), Vector2(220, 76), 48, green)
+		_term_id.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _term_id.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; scr.add_child(_term_id)
+		var keys := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "退格"]
+		for i in keys.size():
+			var k: String = keys[i]
+			var kr := Rect2(scr.position + Vector2(570 + (i % 6) * 112, 238 + (i / 6) * 96), Vector2(104 if k.length() == 1 else 216, 88))
+			r.add_child(img_btn("key", "key_p", kr, func():
+				if k == "退格":
+					_term_id.text = _term_id.text.left(max(0, _term_id.text.length() - 1))
+				elif _term_id.text.length() < 3:
+					_term_id.text += k, k, 40 if k.length() == 1 else 30))
+		scr.add_child(make_label("中断原因", Vector2(50, 450), Vector2(260, 70), 34, green))
+		var reason := {"v": ""}
+		var rbtns: Array = []
+		var reasons: Array = opts.get("reasons", [])
+		for j in reasons.size():
+			var rs: String = reasons[j]
+			var b := make_btn("□ " + rs, Rect2(scr.position + Vector2(300 + j * 310, 440), Vector2(296, 96)), func(): pass, 32)
+			rbtns.append(b); r.add_child(b)
+		for j in rbtns.size():
+			var b: TextureButton = rbtns[j]
+			var rs: String = reasons[j]
+			b.pressed.connect(func():
+				reason.v = rs
+				for k2 in rbtns.size():
+					btn_text(rbtns[k2], ("■ " if rbtns[k2] == b else "□ ") + reasons[k2]))
+		_term_msg = make_label("", Vector2(50, 580), Vector2(1160, 70), 36, Color(1.0, 0.5, 0.42))
+		scr.add_child(_term_msg)
+		r.add_child(make_btn("确认并结束会话", Rect2(330, 820, 520, 120), func():
+			await panel_submit("terminal", _term_id.text + "|" + reason.v), 38))
+	r.add_child(paper_btn("pbtn_close", Rect2(1600, 930, 300, 122), func(): close_ui(), "放下", 32))
+
+func term_msg(t: String) -> void:
+	if overlay != null and overlay.kind == "terminal" and is_instance_valid(_term_msg):
+		_term_msg.text = t
+		text_log.append(t)
+
+func term_done(lines: Array) -> void:
+	## 会话结束：屏幕只剩一句话，然后黑掉
+	if overlay == null or overlay.kind != "terminal" or not is_instance_valid(_term_screen):
+		return
+	for c in ov_root.get_child(0).get_children():
+		if c != _term_screen:
+			c.queue_free()
+	for c in _term_screen.get_children():
+		c.queue_free()
+	var l := make_label("\n".join(lines), Vector2(0, 260), Vector2(1260, 200), 48, Color(0.62, 0.9, 0.72))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _term_screen.add_child(l)
+	await wait(1.6)
+	if is_instance_valid(l):
+		l.queue_free()
+	if is_instance_valid(_term_screen):
+		_term_screen.color = Color(0.015, 0.02, 0.02)
+	await wait(0.6)
+
+## 对照：工牌照片与黑屏里的脸并排（占位）
+func show_compare() -> void:
+	overlay = {"kind": "compare", "target": ""}
+	set_hud(false)
+	var r := _ov_panel(Color(0.02, 0.02, 0.02, 0.92))
+	var lt := ColorRect.new(); lt.color = Color(0.86, 0.84, 0.78); lt.position = Vector2(260, 160); lt.size = Vector2(620, 600); r.add_child(lt)
+	lt.add_child(make_label("明识认知实验室\n林霁\n交互设计组\n工号 MS-2186\n\n（照片：戴眼镜的女人，左眉尾一颗小痣）", Vector2(40, 40), Vector2(540, 520), 34, INK_DARK))
+	var rt := ColorRect.new(); rt.color = Color(0.03, 0.04, 0.04); rt.position = Vector2(1040, 160); rt.size = Vector2(620, 600); r.add_child(rt)
+	rt.add_child(make_label("终端黑屏\n\n（反光里的脸：戴着眼镜，左眉尾一颗小痣）", Vector2(40, 40), Vector2(540, 520), 34, Color(0.7, 0.72, 0.7)))
+	_center(r, make_label("工牌照片　↔　黑屏里的脸", Vector2(0, 60), Vector2(VW, 70), 40, Color(0.9, 0.88, 0.8)))
+	r.add_child(paper_btn("pbtn_close", Rect2(1600, 930, 300, 122), func(): close_ui(), "放下", 32))
 
 func quiz_msg(t: String) -> void:
 	if overlay != null and overlay.kind == "quiz" and is_instance_valid(_quiz_msg):
@@ -1280,13 +1422,14 @@ func delete_save() -> void:
 func save_settings() -> void:
 	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"fog": fog_enabled}))
+		f.store_string(JSON.stringify({"fog": fog_enabled, "assist": assist}))
 
 func load_settings() -> void:
 	if FileAccess.file_exists(SETTINGS_PATH):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
 		if typeof(d) == TYPE_DICTIONARY:
 			fog_enabled = bool(d.get("fog", true))
+			assist = bool(d.get("assist", false))
 
 ## JSON 读回的整数会变成浮点（1 → 1.0），转回整数
 func _ints(v):
@@ -1299,6 +1442,29 @@ func _ints(v):
 	elif v is float and v == floor(v):
 		return int(v)
 	return v
+
+# ================================================================ 试玩匿名记录（localStorage naowu_s1_log；结束页显示汇总，请试玩者截屏）
+
+func ev(name: String, data = null) -> void:
+	var t := snappedf((Time.get_ticks_msec() - _t0) / 1000.0, 0.1)
+	rec.ev.append([t, name] if data == null else [t, name, data])
+	_save_log()
+
+func cnt(name: String, k := 1) -> int:
+	rec.n[name] = int(rec.n.get(name, 0)) + k
+	_save_log()
+	return rec.n[name]
+
+func _save_log() -> void:
+	if OS.has_feature("web") and not fast:
+		JavaScriptBridge.eval("try{localStorage.setItem('naowu_s1_log', %s)}catch(e){}" % JSON.stringify(JSON.stringify(rec)))
+
+func log_summary() -> String:
+	var n: Dictionary = rec.n
+	var secs := int((Time.get_ticks_msec() - _t0) / 1000.0)
+	return "试玩记录（请截屏发回）　用时 %d 分 %02d 秒　·　终端输错：编号 %d 次、原因 %d 次　·　回听 M-01：%d 次　·　读设备日志：%s　·　对照照片：%s　·　辅助模式：%s" % [
+		secs / 60, secs % 60, int(n.get("term_wrong_id", 0)), int(n.get("term_wrong_reason", 0)), int(n.get("m01_replay", 0)),
+		"是" if int(n.get("devlog", 0)) > 0 else "否", "是" if int(n.get("compare", 0)) > 0 else "否", "开" if assist else "关"]
 
 func end_game() -> void:
 	S.ended = true
@@ -1440,6 +1606,20 @@ func set_wall_new(v: bool) -> void:
 		var ic: TextureButton = side_btns["wall"].get_node("Icon")
 		ic.set_meta("normal", "side_wall_new" if v else "side_wall")
 		ic.texture_normal = ui_tex(ic.get_meta("normal"))
+
+func _toggle(parent: Control, pos: Vector2, text: String, get_v: Callable, flip: Callable) -> void:
+	## 通用拨动开关（菜单用）：文字 + 金属开关
+	var l := make_label(text, pos, Vector2(200, 104), 38, INK_LIGHT)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; parent.add_child(l)
+	var b := TextureButton.new(); b.ignore_texture_size = true; b.stretch_mode = TextureButton.STRETCH_SCALE
+	b.texture_normal = ui_tex("toggle_on" if get_v.call() else "toggle_off")
+	b.position = pos + Vector2(200, 2); b.size = Vector2(206, 100); b.focus_mode = Control.FOCUS_NONE
+	b.name = "Toggle_" + text
+	b.button_down.connect(func(): _press_snd("metal"))
+	b.pressed.connect(func():
+		flip.call()
+		b.texture_normal = ui_tex("toggle_on" if get_v.call() else "toggle_off"))
+	parent.add_child(b)
 
 func _fog_toggle(parent: Control, pos: Vector2) -> void:
 	## 雾视开关：金属拨动开关（开=红灯亮）+ 文字
